@@ -47,7 +47,7 @@ ONLINE_MODE = False
 EMAIL_COOLDOWN_SECONDS = 60
 
 # GitHub Page 链接（后续填入你的链接）
-GITHUB_PAGES_URL = ""
+GITHUB_PAGES_URL = "https://github.com/952313/6dServerPage"
 
 # 主图目录（相对项目根目录或绝对路径）
 PICS_DIR = os.getenv("PICS_DIR", os.path.join(BASE_DIR, "pics"))
