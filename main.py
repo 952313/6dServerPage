@@ -43,6 +43,12 @@ MC_VERSION = "1.20.1"
 LOADER = "Fabric"
 ONLINE_MODE = False
 
+# 邮件发送冷却时间（秒），刷新页面后仍生效
+EMAIL_COOLDOWN_SECONDS = 60
+
+# GitHub Page 链接（后续填入你的链接）
+GITHUB_PAGES_URL = ""
+
 # 主图目录（相对项目根目录或绝对路径）
 PICS_DIR = os.getenv("PICS_DIR", os.path.join(BASE_DIR, "pics"))
 # 模组存放目录
@@ -62,6 +68,22 @@ COOKIE_NAME = "sixd_session"
 SESSION_MAX_AGE = 60 * 60 * 24 * 7
 
 serializer = URLSafeTimedSerializer(SECRET_KEY, salt="sixd-session-v1")
+
+ADMINS_INTRO = [
+    {
+        "name": "6D",
+        "bio": """游戏名：SHAUA/omega_599
+服务器创始人管理员之一
+主要在早期建造建筑以及近期建造房产，装饰性建筑，以及想法思路开发""",
+    },
+    {
+        "name": "杨锦程",
+        "bio": """游戏名：Yang/Jason952313
+服务器管理员之一
+主要负责服务器的维护和管理，以及玩家问题的解决。
+提供服务器运行环境和网页托管（就是你现在看的这个）。""",
+    },
+]
 
 # 清理 .disabled 后的可用 Mods 列表（实际磁盘文件名可带 (1)）
 MODS_DATA = {
@@ -158,8 +180,26 @@ ALLOWED_MOD_FILES = {
 app = FastAPI(title=f"{APP_NAME} Portal")
 
 
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 def utc_now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return utc_now().isoformat()
+
+
+def mask_email(email: str) -> str:
+    """将邮箱掩码为 A**************D@xxxx.example.com 格式。"""
+    local, _, domain = email.partition("@")
+    if not domain:
+        return "A**************D@xxxx.example.com"
+    if len(local) >= 2:
+        masked_local = f"{local[0].upper()}{'*' * 14}{local[-1].upper()}"
+    elif len(local) == 1:
+        masked_local = f"{local[0].upper()}{'*' * 14}"
+    else:
+        masked_local = f"A{'*' * 14}D"
+    return f"{masked_local}@{domain}"
 
 
 def hash_password(password: str, salt: Optional[str] = None) -> str:
@@ -218,6 +258,56 @@ def list_main_pics() -> list[str]:
     return [f"/pics/{f}" for f in files]
 
 
+async def get_cooldown_remaining(db: aiosqlite.Connection, email_norm: str, purpose: str) -> int:
+    db.row_factory = aiosqlite.Row
+    cur = await db.execute(
+        "SELECT next_allowed_at FROM email_cooldowns WHERE email = ? AND purpose = ?",
+        (email_norm, purpose)
+    )
+    row = await cur.fetchone()
+    if not row:
+        return 0
+    remaining = (datetime.fromisoformat(row["next_allowed_at"]) - utc_now()).total_seconds()
+    return max(0, int(remaining) + (1 if remaining > 0 and remaining % 1 > 0 else 0))
+
+
+async def set_cooldown(db: aiosqlite.Connection, email_norm: str, purpose: str) -> int:
+    next_dt = utc_now() + timedelta(seconds=EMAIL_COOLDOWN_SECONDS)
+    await db.execute(
+        """
+        INSERT INTO email_cooldowns (email, purpose, next_allowed_at)
+        VALUES (?, ?, ?)
+        ON CONFLICT(email, purpose) DO UPDATE SET
+            next_allowed_at = excluded.next_allowed_at
+        """,
+        (email_norm, purpose, next_dt.isoformat())
+    )
+    return EMAIL_COOLDOWN_SECONDS
+
+
+async def send_smtp_html(to_email: str, subject: str, plain_body: str, html_body: str, dev_label: str) -> None:
+    if not SMTP_HOST or not SMTP_USER or not SMTP_PASSWORD:
+        print(f"[DEV SMTP] {dev_label} -> {to_email}:\n{plain_body}")
+        return
+
+    msg = EmailMessage()
+    msg["From"] = SMTP_FROM
+    msg["To"] = to_email
+    msg["Subject"] = subject
+    msg.set_content(plain_body)
+    msg.add_alternative(html_body, subtype="html")
+
+    smtp = SMTP(
+        hostname=SMTP_HOST,
+        port=SMTP_PORT,
+        use_tls=SMTP_USE_TLS,
+        timeout=15
+    )
+    async with smtp:
+        await smtp.login(SMTP_USER, SMTP_PASSWORD)
+        await smtp.send_message(msg)
+
+
 async def send_verification_email(to_email: str, code: str) -> None:
     subject = f"[{APP_NAME}] 注册邮箱验证码"
     plain_body = (
@@ -255,27 +345,47 @@ async def send_verification_email(to_email: str, code: str) -> None:
 </body>
 </html>
 """
+    await send_smtp_html(to_email, subject, plain_body, html_body, f"注册验证码 {code}")
 
-    if not SMTP_HOST or not SMTP_USER or not SMTP_PASSWORD:
-        print(f"[DEV SMTP] 未配置完整 SMTP 凭据，发往 {to_email} 的验证码为: {code}")
-        return
 
-    msg = EmailMessage()
-    msg["From"] = SMTP_FROM
-    msg["To"] = to_email
-    msg["Subject"] = subject
-    msg.set_content(plain_body)
-    msg.add_alternative(html_body, subtype="html")
-
-    smtp = SMTP(
-        hostname=SMTP_HOST,
-        port=SMTP_PORT,
-        use_tls=SMTP_USE_TLS,
-        timeout=15
+async def send_password_reset_email(to_email: str, code: str) -> None:
+    subject = f"[{APP_NAME}] 重置密码验证码"
+    plain_body = (
+        f"你好！\n\n"
+        f"你正在申请重置 {APP_NAME}（{SERVER_ADDR}）账号密码。\n"
+        f"本次密码重置验证码为：{code}\n"
+        f"验证码 10 分钟内有效。如非本人操作，请忽略此邮件。"
     )
-    async with smtp:
-        await smtp.login(SMTP_USER, SMTP_PASSWORD)
-        await smtp.send_message(msg)
+    html_body = f"""\
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+</head>
+<body style="margin:0;padding:24px;background-color:#0c1017;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;color:#eef2f7;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;margin:0 auto;background-color:#141b26;border:1px solid rgba(255,255,255,0.12);border-radius:14px;overflow:hidden;">
+    <tr>
+      <td style="padding:24px 28px 12px;">
+        <div style="font-size:12px;letter-spacing:1px;color:#f59e0b;font-weight:600;text-transform:uppercase;">{APP_NAME}</div>
+        <h2 style="margin:6px 0 0;font-size:20px;font-weight:700;color:#ffffff;">密码重置确认</h2>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:8px 28px 20px;font-size:14px;line-height:1.7;color:#cbd5e1;">
+        <p style="margin:0 0 14px;">你好，我们收到了你的密码重置请求。请使用下方重置验证码设置新密码：</p>
+        <div style="margin:18px 0;padding:18px 16px;text-align:center;background-color:#1a150b;border:2px solid #f59e0b;border-radius:10px;">
+          <div style="font-size:12px;color:#cbd5e1;margin-bottom:6px;">密码重置验证码（10 分钟内有效）</div>
+          <div style="display:inline-block;padding:6px 18px;border:1px dashed rgba(245,158,11,0.7);border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:30px;font-weight:700;letter-spacing:8px;color:#fbbf24;">{code}</div>
+        </div>
+        <p style="margin:14px 0 0;font-size:12px;color:#94a3b8;">如非本人操作，请忽略此邮件，你的原密码保持不变。</p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+"""
+    await send_smtp_html(to_email, subject, plain_body, html_body, f"重置验证码 {code}")
 
 
 async def init_db() -> None:
@@ -299,12 +409,27 @@ async def init_db() -> None:
             CREATE TABLE IF NOT EXISTS email_codes (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 email TEXT NOT NULL,
+                purpose TEXT NOT NULL DEFAULT 'register',
                 code TEXT NOT NULL,
                 expires_at TEXT NOT NULL,
                 used INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL
             )
         """)
+        cur_codes = await db.execute("PRAGMA table_info(email_codes)")
+        code_cols = [r[1] for r in await cur_codes.fetchall()]
+        if "purpose" not in code_cols:
+            await db.execute("ALTER TABLE email_codes ADD COLUMN purpose TEXT NOT NULL DEFAULT 'register'")
+
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS email_cooldowns (
+                email TEXT NOT NULL,
+                purpose TEXT NOT NULL,
+                next_allowed_at TEXT NOT NULL,
+                PRIMARY KEY (email, purpose)
+            )
+        """)
+
         await db.execute("""
             CREATE TABLE IF NOT EXISTS registrations (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -379,6 +504,17 @@ class LoginRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=128)
 
 
+class ForgotPasswordRequest(BaseModel):
+    account: str = Field(..., min_length=1, max_length=128)
+
+
+class ResetPasswordRequest(BaseModel):
+    account: str = Field(..., min_length=1, max_length=128)
+    code: str = Field(..., min_length=4, max_length=10)
+    new_password: str = Field(..., min_length=6, max_length=128)
+    new_password_confirm: str = Field(..., min_length=6, max_length=128)
+
+
 class RegistrationSubmitRequest(BaseModel):
     mc_username: str = Field(..., min_length=1, max_length=32)
     display_name: str = Field(..., min_length=1, max_length=64)
@@ -391,7 +527,11 @@ class SetRoleRequest(BaseModel):
 
 
 @app.get("/api/bootstrap")
-async def bootstrap(user: Optional[dict] = Depends(get_current_user)):
+async def bootstrap(
+    reg_email: Optional[str] = None,
+    reset_account: Optional[str] = None,
+    user: Optional[dict] = Depends(get_current_user)
+):
     my_reg = None
     if user:
         async with aiosqlite.connect(DB_PATH) as db:
@@ -412,6 +552,23 @@ async def bootstrap(user: Optional[dict] = Depends(get_current_user)):
                     "updated_at": row["updated_at"],
                 }
 
+    reg_cd = 0
+    reset_cd = 0
+    async with aiosqlite.connect(DB_PATH) as db:
+        if reg_email and reg_email.strip():
+            reg_cd = await get_cooldown_remaining(db, reg_email.strip().lower(), "register")
+
+        if reset_account and reset_account.strip():
+            acc = reset_account.strip()
+            db.row_factory = aiosqlite.Row
+            cur = await db.execute(
+                "SELECT email FROM users WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)",
+                (acc, acc)
+            )
+            urow = await cur.fetchone()
+            target_email = urow["email"].strip().lower() if urow else acc.lower()
+            reset_cd = await get_cooldown_remaining(db, target_email, "reset")
+
     return {
         "server": {
             "name": APP_NAME,
@@ -421,6 +578,13 @@ async def bootstrap(user: Optional[dict] = Depends(get_current_user)):
             "loader": LOADER,
             "online_mode": ONLINE_MODE,
         },
+        "cooldown_seconds": EMAIL_COOLDOWN_SECONDS,
+        "cooldowns": {
+            "register_remaining": reg_cd,
+            "reset_remaining": reset_cd,
+        },
+        "github_pages_url": GITHUB_PAGES_URL,
+        "admins_intro": ADMINS_INTRO,
         "pics": list_main_pics(),
         "authenticated": user is not None,
         "user": (
@@ -452,25 +616,138 @@ async def download_mod(filename: str, user: dict = Depends(require_user)):
 @app.post("/api/auth/send-code")
 async def send_code(payload: SendCodeRequest):
     email_norm = payload.email.strip().lower()
-    code = f"{secrets.randbelow(1_000_000):06d}"
-    expires_at = (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat()
 
     async with aiosqlite.connect(DB_PATH) as db:
+        rem = await get_cooldown_remaining(db, email_norm, "register")
+        if rem > 0:
+            raise HTTPException(
+                status_code=429,
+                detail=f"发送过于频繁，请在 {rem} 秒后再试。"
+            )
+
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        expires_at = (utc_now() + timedelta(minutes=10)).isoformat()
+
         await db.execute(
-            "UPDATE email_codes SET used = 1 WHERE email = ? AND used = 0",
+            "UPDATE email_codes SET used = 1 WHERE email = ? AND purpose = 'register' AND used = 0",
             (email_norm,)
         )
         await db.execute(
             """
-            INSERT INTO email_codes (email, code, expires_at, used, created_at)
-            VALUES (?, ?, ?, 0, ?)
+            INSERT INTO email_codes (email, purpose, code, expires_at, used, created_at)
+            VALUES (?, 'register', ?, ?, 0, ?)
             """,
             (email_norm, code, expires_at, utc_now_iso())
         )
+        cd = await set_cooldown(db, email_norm, "register")
         await db.commit()
 
     await send_verification_email(email_norm, code)
-    return {"message": "已发送"}
+    return {"message": "已发送", "cooldown_remaining": cd}
+
+
+@app.post("/api/auth/forgot-password")
+async def forgot_password(payload: ForgotPasswordRequest):
+    account_clean = payload.account.strip()
+    if not account_clean:
+        raise HTTPException(status_code=400, detail="请先在上方输入用户名或邮箱。")
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            """
+            SELECT id, email FROM users
+            WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)
+            """,
+            (account_clean, account_clean)
+        )
+        user_row = await cur.fetchone()
+        if not user_row:
+            raise HTTPException(status_code=404, detail="未找到该用户名或邮箱对应的账号。")
+
+        email_norm = user_row["email"].strip().lower()
+        rem = await get_cooldown_remaining(db, email_norm, "reset")
+        if rem > 0:
+            raise HTTPException(
+                status_code=429,
+                detail=f"发送过于频繁，请在 {rem} 秒后再试。"
+            )
+
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        expires_at = (utc_now() + timedelta(minutes=10)).isoformat()
+
+        await db.execute(
+            "UPDATE email_codes SET used = 1 WHERE email = ? AND purpose = 'reset' AND used = 0",
+            (email_norm,)
+        )
+        await db.execute(
+            """
+            INSERT INTO email_codes (email, purpose, code, expires_at, used, created_at)
+            VALUES (?, 'reset', ?, ?, 0, ?)
+            """,
+            (email_norm, code, expires_at, utc_now_iso())
+        )
+        cd = await set_cooldown(db, email_norm, "reset")
+        await db.commit()
+
+    await send_password_reset_email(email_norm, code)
+    masked = mask_email(email_norm)
+    return {
+        "message": f"已发送重置验证码与说明到“{masked}”（10 分钟内有效）。",
+        "masked_email": masked,
+        "cooldown_remaining": cd,
+    }
+
+
+@app.post("/api/auth/reset-password")
+async def reset_password(payload: ResetPasswordRequest):
+    if not secrets.compare_digest(payload.new_password, payload.new_password_confirm):
+        raise HTTPException(status_code=400, detail="两次输入的新密码不一致，请重新确认。")
+
+    account_clean = payload.account.strip()
+    code_clean = payload.code.strip()
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            """
+            SELECT id, email FROM users
+            WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)
+            """,
+            (account_clean, account_clean)
+        )
+        user_row = await cur.fetchone()
+        if not user_row:
+            raise HTTPException(status_code=404, detail="账号不存在。")
+
+        email_norm = user_row["email"].strip().lower()
+        cur = await db.execute(
+            """
+            SELECT id, code, expires_at FROM email_codes
+            WHERE email = ? AND purpose = 'reset' AND used = 0
+            ORDER BY id DESC LIMIT 1
+            """,
+            (email_norm,)
+        )
+        code_row = await cur.fetchone()
+        if not code_row:
+            raise HTTPException(status_code=400, detail="请先点击“忘记密码”获取重置验证码。")
+
+        if datetime.fromisoformat(code_row["expires_at"]) < utc_now():
+            raise HTTPException(status_code=400, detail="重置验证码已过期，请重新发送。")
+
+        if not secrets.compare_digest(code_row["code"], code_clean):
+            raise HTTPException(status_code=400, detail="重置验证码错误。")
+
+        new_hash = hash_password(payload.new_password)
+        await db.execute(
+            "UPDATE users SET password_hash = ? WHERE id = ?",
+            (new_hash, user_row["id"])
+        )
+        await db.execute("UPDATE email_codes SET used = 1 WHERE id = ?", (code_row["id"],))
+        await db.commit()
+
+    return {"message": "密码已重置，请使用新密码登录。"}
 
 
 @app.post("/api/auth/register")
@@ -495,7 +772,7 @@ async def register(payload: RegisterRequest, response: Response):
         cur = await db.execute(
             """
             SELECT id, code, expires_at FROM email_codes
-            WHERE email = ? AND used = 0
+            WHERE email = ? AND purpose = 'register' AND used = 0
             ORDER BY id DESC LIMIT 1
             """,
             (email_norm,)
@@ -504,7 +781,7 @@ async def register(payload: RegisterRequest, response: Response):
         if not code_row:
             raise HTTPException(status_code=400, detail="请先获取邮箱验证码。")
 
-        if datetime.fromisoformat(code_row["expires_at"]) < datetime.now(timezone.utc):
+        if datetime.fromisoformat(code_row["expires_at"]) < utc_now():
             raise HTTPException(status_code=400, detail="验证码已过期，请重新获取。")
 
         if not secrets.compare_digest(code_row["code"], code_clean):

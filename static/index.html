@@ -29,7 +29,7 @@
     .container {
       max-width: 1060px;
       margin: 0 auto;
-      padding: 24px 18px 64px;
+      padding: 24px 18px 40px;
     }
     header {
       display: flex;
@@ -100,6 +100,19 @@
       border: 1px solid var(--border);
       display: block;
     }
+    .admins-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 12px;
+    }
+    .admin-box {
+      padding: 14px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+    .admin-box strong { display: block; margin-bottom: 6px; color: var(--accent); font-size: 1.02rem; }
+    .admin-bio { white-space: pre-line; font-size: 0.92rem; color: var(--text); }
     .badge {
       display: inline-block;
       padding: 2px 8px;
@@ -172,6 +185,11 @@
     .msg { margin-top: 10px; font-size: 0.9rem; }
     .msg.ok { color: var(--accent-2); }
     .msg.err { color: var(--danger); }
+    .reset-panel {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -193,6 +211,19 @@
     }
     .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
     .modal-head h3 { margin: 0; }
+    footer {
+      margin-top: 28px;
+      padding: 18px 20px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--muted);
+      font-size: 0.88rem;
+      text-align: center;
+    }
+    footer p { margin: 4px 0; }
+    footer a { color: var(--accent); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
@@ -229,10 +260,32 @@
         </div>
         <div class="field">
           <label for="loginPassword">密码</label>
-          <input id="loginPassword" type="password" required placeholder="输入密码" />
+          <input id="loginPassword" type="password" placeholder="输入密码（忘记密码可点击右侧按钮）" />
         </div>
-        <button type="submit" class="primary">登录</button>
+        <div class="row">
+          <button type="submit" class="primary">登录</button>
+          <button type="button" id="forgotPwdBtn" onclick="handleForgotPassword()">忘记密码</button>
+        </div>
       </form>
+
+      <div id="resetPanel" class="reset-panel" style="display: none;">
+        <h3>重置密码</h3>
+        <form id="resetPwdForm" onsubmit="handleResetPassword(event)">
+          <div class="field">
+            <label for="resetCode">邮箱重置验证码</label>
+            <input id="resetCode" type="text" required placeholder="输入邮件中的 6 位重置验证码" />
+          </div>
+          <div class="field">
+            <label for="newPassword">新密码</label>
+            <input id="newPassword" type="password" required minlength="6" placeholder="至少 6 位新密码" />
+          </div>
+          <div class="field">
+            <label for="newPasswordConfirm">确认新密码</label>
+            <input id="newPasswordConfirm" type="password" required minlength="6" placeholder="再次输入新密码" />
+          </div>
+          <button type="submit" class="success">确认重置密码</button>
+        </form>
+      </div>
 
       <form id="registerForm" style="display: none;" onsubmit="handleRegister(event)">
         <div class="field">
@@ -291,6 +344,12 @@
       <div id="modsContent" style="display: none;"></div>
     </section>
 
+    <!-- 管理员简介 -->
+    <section class="card">
+      <h2>管理员简介</h2>
+      <div class="admins-grid" id="adminsGrid"></div>
+    </section>
+
     <!-- 管理面板（仅 admin / super_admin 显示） -->
     <section class="card" id="adminCard" style="display: none;">
       <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
@@ -333,6 +392,14 @@
         </table>
       </div>
     </section>
+
+    <!-- 页脚 -->
+    <footer>
+      <p>版权所有(c) 2026 杨锦程</p>
+      <p>使用AGPL v3.0协议</p>
+      <p>使用Gemini AI辅助生成</p>
+      <p id="githubPageFooter">GITHUB_PAGES_URL</p>
+    </footer>
   </div>
 
   <!-- 报名弹窗 -->
@@ -362,7 +429,70 @@
   </div>
 
   <script>
-    let state = { authenticated: false, user: null, pics: [], mods: null, my_registration: null };
+    let state = {
+      authenticated: false,
+      user: null,
+      pics: [],
+      mods: null,
+      my_registration: null,
+      admins_intro: [],
+      github_pages_url: "",
+      cooldown_seconds: 60,
+      cooldowns: { register_remaining: 0, reset_remaining: 0 }
+    };
+
+    const timers = { register: null, reset: null };
+    const remaining = { register: 0, reset: 0 };
+
+    function saveDraftKeys() {
+      const regEmail = document.getElementById("regEmail")?.value.trim() || "";
+      const resetAcc = document.getElementById("loginAccount")?.value.trim() || "";
+      if (regEmail) sessionStorage.setItem("sixd_reg_email", regEmail);
+      if (resetAcc) sessionStorage.setItem("sixd_reset_account", resetAcc);
+    }
+
+    function applyCooldown(kind, seconds) {
+      remaining[kind] = Math.max(0, Number(seconds) || 0);
+      if (timers[kind]) {
+        clearInterval(timers[kind]);
+        timers[kind] = null;
+      }
+
+      const sendBtn = document.getElementById("sendCodeBtn");
+      const forgotBtn = document.getElementById("forgotPwdBtn");
+
+      const tick = () => {
+        if (kind === "register" && sendBtn) {
+          if (remaining.register > 0) {
+            sendBtn.disabled = true;
+            sendBtn.textContent = `已发送 (${remaining.register}s)`;
+            remaining.register -= 1;
+          } else {
+            sendBtn.disabled = false;
+            sendBtn.textContent = "发送验证码";
+            clearInterval(timers.register);
+            timers.register = null;
+          }
+        }
+        if (kind === "reset" && forgotBtn) {
+          if (remaining.reset > 0) {
+            forgotBtn.disabled = true;
+            forgotBtn.textContent = `已发送 (${remaining.reset}s)`;
+            remaining.reset -= 1;
+          } else {
+            forgotBtn.disabled = false;
+            forgotBtn.textContent = "忘记密码";
+            clearInterval(timers.reset);
+            timers.reset = null;
+          }
+        }
+      };
+
+      tick();
+      if (remaining[kind] > 0) {
+        timers[kind] = setInterval(tick, 1000);
+      }
+    }
 
     function copyText(text) {
       navigator.clipboard?.writeText(text);
@@ -380,6 +510,9 @@
       document.getElementById("tabRegister").classList.toggle("active", !isLogin);
       document.getElementById("loginForm").style.display = isLogin ? "block" : "none";
       document.getElementById("registerForm").style.display = isLogin ? "none" : "block";
+      if (!isLogin) {
+        document.getElementById("resetPanel").style.display = "none";
+      }
       document.getElementById("authMsg").textContent = "";
     }
 
@@ -392,6 +525,27 @@
       }
       document.getElementById("picsCard").style.display = "block";
       grid.innerHTML = list.map(src => `<img src="${src}" alt="" loading="lazy" />`).join("");
+    }
+
+    function renderAdminsIntro(list) {
+      const grid = document.getElementById("adminsGrid");
+      const items = Array.isArray(list) ? list : [];
+      grid.innerHTML = items.map(a => `
+        <div class="admin-box">
+          <strong>${a.name}</strong>
+          <div class="admin-bio">${a.bio}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderFooter(ghUrl) {
+      const el = document.getElementById("githubPageFooter");
+      if (ghUrl && ghUrl.trim()) {
+        const clean = ghUrl.trim();
+        el.innerHTML = `<a href="${clean}" target="_blank" rel="noopener noreferrer">${clean}</a>`;
+      } else {
+        el.textContent = "GITHUB_PAGES_URL";
+      }
     }
 
     function renderMods(mods) {
@@ -485,6 +639,16 @@
 
     function renderUI() {
       renderPics(state.pics);
+      renderAdminsIntro(state.admins_intro);
+      renderFooter(state.github_pages_url);
+
+      if (state.cooldowns) {
+        applyCooldown("register", state.cooldowns.register_remaining || 0);
+        applyCooldown("reset", state.cooldowns.reset_remaining || 0);
+        if ((state.cooldowns.reset_remaining || 0) > 0) {
+          document.getElementById("resetPanel").style.display = "block";
+        }
+      }
 
       const authed = !!state.authenticated;
       document.getElementById("authCard").style.display = authed ? "none" : "block";
@@ -517,13 +681,28 @@
     }
 
     async function loadBootstrap() {
-      const res = await fetch("/api/bootstrap", { credentials: "include" });
+      const savedRegEmail = sessionStorage.getItem("sixd_reg_email") || "";
+      const savedResetAcc = sessionStorage.getItem("sixd_reset_account") || "";
+      const regInput = document.getElementById("regEmail");
+      const resetInput = document.getElementById("loginAccount");
+      if (regInput && savedRegEmail && !regInput.value) regInput.value = savedRegEmail;
+      if (resetInput && savedResetAcc && !resetInput.value) resetInput.value = savedResetAcc;
+
+      const params = new URLSearchParams();
+      const qReg = regInput?.value.trim() || savedRegEmail;
+      const qReset = resetInput?.value.trim() || savedResetAcc;
+      if (qReg) params.set("reg_email", qReg);
+      if (qReset) params.set("reset_account", qReset);
+
+      const url = "/api/bootstrap" + (params.toString() ? "?" + params.toString() : "");
+      const res = await fetch(url, { credentials: "include" });
       state = await res.json();
       renderUI();
     }
 
     async function handleLogin(e) {
       e.preventDefault();
+      saveDraftKeys();
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -538,9 +717,74 @@
       await loadBootstrap();
     }
 
+    async function handleForgotPassword() {
+      const account = document.getElementById("loginAccount").value.trim();
+      if (!account) {
+        return setMsg("authMsg", "请先在上方填写用户名或邮箱，再点击“忘记密码”。", false);
+      }
+      saveDraftKeys();
+
+      const btn = document.getElementById("forgotPwdBtn");
+      btn.disabled = true;
+      btn.textContent = "发送中...";
+      document.getElementById("authMsg").textContent = "";
+
+      try {
+        const res = await fetch("/api/auth/forgot-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ account })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          applyCooldown("reset", 0);
+          return setMsg("authMsg", data.detail || "发送失败", false);
+        }
+        applyCooldown("reset", data.cooldown_remaining || state.cooldown_seconds || 60);
+        document.getElementById("resetPanel").style.display = "block";
+        setMsg("authMsg", data.message, true);
+      } catch (err) {
+        applyCooldown("reset", 0);
+        setMsg("authMsg", "网络异常，发送失败", false);
+      }
+    }
+
+    async function handleResetPassword(e) {
+      e.preventDefault();
+      const account = document.getElementById("loginAccount").value.trim();
+      const code = document.getElementById("resetCode").value.trim();
+      const newPassword = document.getElementById("newPassword").value;
+      const newPasswordConfirm = document.getElementById("newPasswordConfirm").value;
+
+      if (!account) {
+        return setMsg("authMsg", "请先填写用户名或邮箱。", false);
+      }
+      if (newPassword !== newPasswordConfirm) {
+        return setMsg("authMsg", "两次输入的新密码不一致，请重新确认。", false);
+      }
+
+      const res = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          account,
+          code,
+          new_password: newPassword,
+          new_password_confirm: newPasswordConfirm
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) return setMsg("authMsg", data.detail || "重置失败", false);
+      document.getElementById("resetPanel").style.display = "none";
+      document.getElementById("resetPwdForm").reset();
+      document.getElementById("loginPassword").value = "";
+      setMsg("authMsg", data.message, true);
+    }
+
     async function handleSendCode() {
       const email = document.getElementById("regEmail").value.trim();
       if (!email) return setMsg("authMsg", "请先填写邮箱地址", false);
+      saveDraftKeys();
 
       const btn = document.getElementById("sendCodeBtn");
       btn.disabled = true;
@@ -555,25 +799,20 @@
         });
         const data = await res.json();
         if (!res.ok) {
-          btn.disabled = false;
-          btn.textContent = "发送验证码";
+          applyCooldown("register", 0);
           return setMsg("authMsg", data.detail || "发送失败", false);
         }
-        btn.textContent = "已发送";
+        applyCooldown("register", data.cooldown_remaining || state.cooldown_seconds || 60);
         setMsg("authMsg", "已发送", true);
-        setTimeout(() => {
-          btn.disabled = false;
-          btn.textContent = "发送验证码";
-        }, 30000);
       } catch (err) {
-        btn.disabled = false;
-        btn.textContent = "发送验证码";
+        applyCooldown("register", 0);
         setMsg("authMsg", "网络异常，发送失败", false);
       }
     }
 
     async function handleRegister(e) {
       e.preventDefault();
+      saveDraftKeys();
       const password = document.getElementById("regPassword").value;
       const passwordConfirm = document.getElementById("regPasswordConfirm").value;
       if (password !== passwordConfirm) {
@@ -637,6 +876,15 @@
       await loadBootstrap();
       setTimeout(closeRegModal, 600);
     }
+
+    document.getElementById("regEmail")?.addEventListener("change", () => {
+      saveDraftKeys();
+      loadBootstrap();
+    });
+    document.getElementById("loginAccount")?.addEventListener("change", () => {
+      saveDraftKeys();
+      loadBootstrap();
+    });
 
     loadBootstrap();
   </script>
