@@ -1,0 +1,567 @@
+import os
+import secrets
+import hashlib
+import sqlite3
+from datetime import datetime, timedelta, timezone
+from typing import Optional
+
+import aiosqlite
+import uvicorn
+from aiosmtplib import SMTP
+from email.message import EmailMessage
+from fastapi import FastAPI, Request, Response, HTTPException, Depends, Query
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, EmailStr, Field
+from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
+
+
+def load_dotenv(dotenv_path: str = ".env") -> None:
+    """无第三方依赖读取 .env 键值对，已存在的系统环境变量不覆盖。"""
+    if not os.path.isfile(dotenv_path):
+        return
+    with open(dotenv_path, "r", encoding="utf-8") as f:
+        for raw_line in f:
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, val = line.split("=", 1)
+            key = key.strip()
+            val = val.strip()
+            if len(val) >= 2 and ((val[0] == '"' and val[-1] == '"') or (val[0] == "'" and val[-1] == "'")):
+                val = val[1:-1]
+            os.environ.setdefault(key, val)
+
+
+load_dotenv()
+
+# ==================== 配置区（从 .env / 环境变量读取） ====================
+APP_NAME = "6D Server (6dSever)"
+SERVER_ADDR = "MC.JasonYang.xyz"
+MC_VERSION = "1.20.1"
+LOADER = "Fabric"
+ONLINE_MODE = False
+
+SECRET_KEY = os.getenv("APP_SECRET_KEY", secrets.token_hex(32))
+ADMIN_TOKEN = os.getenv("ADMIN_VIEW_TOKEN", "change-this-admin-token")
+DB_PATH = os.getenv("DB_PATH", "server_portal.db")
+
+SMTP_HOST = os.getenv("SMTP_HOST", "smtp.resend.com")
+SMTP_PORT = int(os.getenv("SMTP_PORT", "465"))
+SMTP_USER = os.getenv("SMTP_USER", "")
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
+SMTP_FROM = os.getenv("SMTP_FROM", "HomeAssistant@JasonYang.xyz")
+SMTP_USE_TLS = os.getenv("SMTP_USE_TLS", "true").lower() == "true"
+
+COOKIE_NAME = "sixd_session"
+SESSION_MAX_AGE = 60 * 60 * 24 * 7  # 7 天
+
+serializer = URLSafeTimedSerializer(SECRET_KEY, salt="sixd-session-v1")
+
+MODS_DATA = {
+    "required": [
+        {
+            "file": "aviator-dreams-reloaded-fabric-1.2.8+1.20.1.jar",
+            "name": "Aviator Dreams Reloaded",
+            "desc": "航空与飞行主题模组，扩展飞行器与空域体验。"
+        },
+        {
+            "file": "cc-tweaked-1.20.1-fabric-1.117.1.jar",
+            "name": "CC: Tweaked",
+            "desc": "可编程电脑与 Turtle 自动化控制，支持 Lua 脚本编写。"
+        },
+        {
+            "file": "classicpipes-fabric-1.20.1-1.1.7.jar",
+            "name": "Classic Pipes",
+            "desc": "经典管道系统，实现物品与流体传输自动化。"
+        },
+        {
+            "file": "cloth-config-11.1.136-fabric.jar",
+            "name": "Cloth Config API",
+            "desc": "多个 Fabric 模组依赖的配置界面库。"
+        },
+        {
+            "file": "fabric-api-0.92.12+1.20.1.jar",
+            "name": "Fabric API",
+            "desc": "Fabric 核心钩子与通用接口库（必需前置）。"
+        },
+        {
+            "file": "fabric-language-kotlin-1.14.2+kotlin.2.4.21.jar",
+            "name": "Fabric Language Kotlin",
+            "desc": "为使用 Kotlin 编写的 Fabric 模组提供语言运行库。"
+        },
+        {
+            "file": "fabric-token-login-1.1.2.jar",
+            "name": "Fabric Token Login",
+            "desc": "令牌登录辅助模组。"
+        },
+        {
+            "file": "immersive_aircraft-1.5.0+1.20.1-fabric.jar",
+            "name": "Immersive Aircraft",
+            "desc": "沉浸式载具与飞机模组，适合地图与航线探索。"
+        },
+        {
+            "file": "mpsync-1.20.1-fabric-1.4.2.jar",
+            "name": "MP Sync",
+            "desc": "多人联机数据同步模组。"
+        },
+        {
+            "file": "MuoniumPlayer-1.20.1-fabric-2.6.0.jar",
+            "name": "MuoniumPlayer",
+            "desc": "服务器配套客户端/联机组件。"
+        },
+        {
+            "file": "numismatic-overhaul-0.2.18+1.20.jar",
+            "name": "Numismatic Overhaul",
+            "desc": "硬币与经济系统大修模组。"
+        },
+        {
+            "file": "owo-lib-0.11.2+1.20.jar",
+            "name": "oωo (owo-lib)",
+            "desc": "UI 与配置框架依赖库。"
+        },
+        {
+            "file": "prefab-fabric-4.8.0.jar",
+            "name": "Prefab",
+            "desc": "快速建造预制建筑结构模组。"
+        },
+        {
+            "file": "RebornCore-5.8.15.jar",
+            "name": "RebornCore",
+            "desc": "TechReborn 核心依赖库。"
+        },
+        {
+            "file": "TechReborn-5.8.15.jar",
+            "name": "TechReborn",
+            "desc": "经典工业科技模组，包含机器、能源与加工产线。"
+        }
+    ],
+    "optional": [
+        {
+            "file": "voicechat-fabric-1.20.1-2.6.22.jar",
+            "name": "Simple Voice Chat",
+            "desc": "游戏内近距离语音聊天模组（推荐安装，支持语音交流）。"
+        }
+    ]
+}
+
+app = FastAPI(title=f"{APP_NAME} Portal")
+
+
+def utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def hash_password(password: str, salt: Optional[str] = None) -> str:
+    salt_hex = salt or secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        bytes.fromhex(salt_hex),
+        200_000
+    ).hex()
+    return f"{salt_hex}${digest}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    try:
+        salt_hex, expected_digest = stored_hash.split("$", 1)
+    except ValueError:
+        return False
+    computed = hash_password(password, salt_hex).split("$", 1)[1]
+    return secrets.compare_digest(computed, expected_digest)
+
+
+async def send_verification_email(to_email: str, code: str) -> None:
+    subject = f"[{APP_NAME}] 注册邮箱验证码"
+    body = (
+        f"你好！\n\n"
+        f"你正在注册 {APP_NAME}（服务器地址：{SERVER_ADDR}，不区分大小写）账号。\n"
+        f"本次邮箱验证码为：{code}\n"
+        f"验证码 10 分钟内有效。如非本人操作，请忽略此邮件。"
+    )
+
+    if not SMTP_HOST or not SMTP_USER or not SMTP_PASSWORD:
+        print(f"[DEV SMTP] 未配置完整 SMTP 凭据，发往 {to_email} 的验证码为: {code}")
+        return
+
+    msg = EmailMessage()
+    msg["From"] = SMTP_FROM
+    msg["To"] = to_email
+    msg["Subject"] = subject
+    msg.set_content(body)
+
+    smtp = SMTP(
+        hostname=SMTP_HOST,
+        port=SMTP_PORT,
+        use_tls=SMTP_USE_TLS,
+        timeout=15
+    )
+    async with smtp:
+        await smtp.login(SMTP_USER, SMTP_PASSWORD)
+        await smtp.send_message(msg)
+
+
+async def init_db() -> None:
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT NOT NULL UNIQUE,
+                email TEXT NOT NULL UNIQUE,
+                password_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+        """)
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS email_codes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email TEXT NOT NULL,
+                code TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                used INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            )
+        """)
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS registrations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL UNIQUE,
+                mc_username TEXT NOT NULL,
+                display_name TEXT NOT NULL,
+                consent_email INTEGER NOT NULL DEFAULT 1,
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users (id)
+            )
+        """)
+        await db.commit()
+
+
+@app.on_event("startup")
+async def on_startup() -> None:
+    await init_db()
+
+
+async def get_current_user(request: Request) -> Optional[dict]:
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        return None
+    try:
+        data = serializer.loads(token, max_age=SESSION_MAX_AGE)
+        user_id = int(data.get("uid", 0))
+    except (BadSignature, SignatureExpired, ValueError, TypeError):
+        return None
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            "SELECT id, username, email, created_at FROM users WHERE id = ?",
+            (user_id,)
+        )
+        row = await cur.fetchone()
+        return dict(row) if row else None
+
+
+async def require_user(user: Optional[dict] = Depends(get_current_user)) -> dict:
+    if not user:
+        raise HTTPException(status_code=401, detail="请先登录后再进行操作。")
+    return user
+
+
+class SendCodeRequest(BaseModel):
+    email: EmailStr
+
+
+class RegisterRequest(BaseModel):
+    username: str = Field(..., min_length=2, max_length=32, pattern=r"^[A-Za-z0-9_\-\u4e00-\u9fa5]+$")
+    email: EmailStr
+    password: str = Field(..., min_length=6, max_length=128)
+    code: str = Field(..., min_length=4, max_length=10)
+
+
+class LoginRequest(BaseModel):
+    account: str = Field(..., min_length=1, max_length=128)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class RegistrationSubmitRequest(BaseModel):
+    mc_username: str = Field(..., min_length=1, max_length=32)
+    display_name: str = Field(..., min_length=1, max_length=64)
+    consent_email: bool = Field(...)
+
+
+@app.get("/api/bootstrap")
+async def bootstrap(user: Optional[dict] = Depends(get_current_user)):
+    my_reg = None
+    if user:
+        async with aiosqlite.connect(DB_PATH) as db:
+            db.row_factory = aiosqlite.Row
+            cur = await db.execute(
+                """
+                SELECT mc_username, display_name, consent_email, updated_at
+                FROM registrations WHERE user_id = ?
+                """,
+                (user["id"],)
+            )
+            row = await cur.fetchone()
+            if row:
+                my_reg = {
+                    "mc_username": row["mc_username"],
+                    "display_name": row["display_name"],
+                    "consent_email": bool(row["consent_email"]),
+                    "updated_at": row["updated_at"],
+                }
+
+    return {
+        "server": {
+            "name": APP_NAME,
+            "address": SERVER_ADDR,
+            "case_insensitive_note": "域名不区分大小写，直接输入 MC.JasonYang.xyz 即可连接。",
+            "version": MC_VERSION,
+            "loader": LOADER,
+            "online_mode": ONLINE_MODE,
+        },
+        "authenticated": user is not None,
+        "user": (
+            {"id": user["id"], "username": user["username"], "email": user["email"]}
+            if user else None
+        ),
+        "mods": MODS_DATA if user else None,
+        "my_registration": my_reg,
+    }
+
+
+@app.post("/api/auth/send-code")
+async def send_code(payload: SendCodeRequest):
+    email_norm = payload.email.strip().lower()
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    expires_at = (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat()
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "UPDATE email_codes SET used = 1 WHERE email = ? AND used = 0",
+            (email_norm,)
+        )
+        await db.execute(
+            """
+            INSERT INTO email_codes (email, code, expires_at, used, created_at)
+            VALUES (?, ?, ?, 0, ?)
+            """,
+            (email_norm, code, expires_at, utc_now_iso())
+        )
+        await db.commit()
+
+    await send_verification_email(email_norm, code)
+    return {"message": "验证码已发送，请查收邮箱（10 分钟内有效）。"}
+
+
+@app.post("/api/auth/register")
+async def register(payload: RegisterRequest, response: Response):
+    username_clean = payload.username.strip()
+    email_norm = payload.email.strip().lower()
+    code_clean = payload.code.strip()
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+
+        cur = await db.execute(
+            "SELECT id FROM users WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)",
+            (username_clean, email_norm)
+        )
+        if await cur.fetchone():
+            raise HTTPException(status_code=400, detail="用户名或邮箱已被注册。")
+
+        cur = await db.execute(
+            """
+            SELECT id, code, expires_at FROM email_codes
+            WHERE email = ? AND used = 0
+            ORDER BY id DESC LIMIT 1
+            """,
+            (email_norm,)
+        )
+        code_row = await cur.fetchone()
+        if not code_row:
+            raise HTTPException(status_code=400, detail="请先获取邮箱验证码。")
+
+        if datetime.fromisoformat(code_row["expires_at"]) < datetime.now(timezone.utc):
+            raise HTTPException(status_code=400, detail="验证码已过期，请重新获取。")
+
+        if not secrets.compare_digest(code_row["code"], code_clean):
+            raise HTTPException(status_code=400, detail="验证码错误。")
+
+        pw_hash = hash_password(payload.password)
+        now = utc_now_iso()
+
+        try:
+            cur = await db.execute(
+                """
+                INSERT INTO users (username, email, password_hash, created_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (username_clean, email_norm, pw_hash, now)
+            )
+            user_id = cur.lastrowid
+            await db.execute("UPDATE email_codes SET used = 1 WHERE id = ?", (code_row["id"],))
+            await db.commit()
+        except sqlite3.IntegrityError:
+            raise HTTPException(status_code=400, detail="用户名或邮箱已存在。")
+
+    token = serializer.dumps({"uid": user_id})
+    response.set_cookie(
+        key=COOKIE_NAME,
+        value=token,
+        max_age=SESSION_MAX_AGE,
+        httponly=True,
+        samesite="lax",
+        path="/"
+    )
+    return {
+        "message": "注册并登录成功！",
+        "user": {"id": user_id, "username": username_clean, "email": email_norm}
+    }
+
+
+@app.post("/api/auth/login")
+async def login(payload: LoginRequest, response: Response):
+    account_clean = payload.account.strip()
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            """
+            SELECT id, username, email, password_hash
+            FROM users
+            WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)
+            """,
+            (account_clean, account_clean)
+        )
+        row = await cur.fetchone()
+
+    if not row or not verify_password(payload.password, row["password_hash"]):
+        raise HTTPException(status_code=401, detail="用户名/邮箱或密码错误。")
+
+    token = serializer.dumps({"uid": row["id"]})
+    response.set_cookie(
+        key=COOKIE_NAME,
+        value=token,
+        max_age=SESSION_MAX_AGE,
+        httponly=True,
+        samesite="lax",
+        path="/"
+    )
+    return {
+        "message": "登录成功！",
+        "user": {"id": row["id"], "username": row["username"], "email": row["email"]}
+    }
+
+
+@app.post("/api/auth/logout")
+async def logout(response: Response):
+    response.delete_cookie(key=COOKIE_NAME, path="/")
+    return {"message": "已退出登录。"}
+
+
+@app.get("/api/mods")
+async def get_mods(user: dict = Depends(require_user)):
+    return {"mods": MODS_DATA}
+
+
+@app.post("/api/registrations")
+async def submit_registration(
+    payload: RegistrationSubmitRequest,
+    user: dict = Depends(require_user)
+):
+    if not payload.consent_email:
+        raise HTTPException(
+            status_code=400,
+            detail="必须勾选“本人同意提供邮箱做联系用途”才能提交报名。"
+        )
+
+    mc_username = payload.mc_username.strip()
+    display_name = payload.display_name.strip()
+    if not mc_username or not display_name:
+        raise HTTPException(status_code=400, detail="Minecraft 用户名和本人昵称/真名不能为空。")
+
+    now = utc_now_iso()
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            """
+            INSERT INTO registrations (user_id, mc_username, display_name, consent_email, updated_at)
+            VALUES (?, ?, ?, 1, ?)
+            ON CONFLICT(user_id) DO UPDATE SET
+                mc_username = excluded.mc_username,
+                display_name = excluded.display_name,
+                consent_email = 1,
+                updated_at = excluded.updated_at
+            """,
+            (user["id"], mc_username, display_name, now)
+        )
+        await db.commit()
+
+    return {
+        "message": "报名已提交并保存！",
+        "registration": {
+            "username": user["username"],
+            "mc_username": mc_username,
+            "display_name": display_name,
+            "email": user["email"],
+            "consent_email": True,
+            "updated_at": now,
+        }
+    }
+
+
+@app.get("/api/admin/registrations")
+async def admin_list_registrations(
+    token: str = Query(..., description="管理员查看令牌")
+):
+    if not secrets.compare_digest(token, ADMIN_TOKEN):
+        raise HTTPException(status_code=403, detail="无权访问报名名单。")
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            """
+            SELECT
+                r.id,
+                u.username AS name,
+                r.mc_username AS game_name,
+                r.display_name AS nickname,
+                u.email AS email,
+                r.consent_email,
+                r.updated_at
+            FROM registrations r
+            JOIN users u ON u.id = r.user_id
+            ORDER BY r.updated_at DESC
+            """
+        )
+        rows = await cur.fetchall()
+
+    items = [
+        {
+            "id": row["id"],
+            "name": row["name"],
+            "game_name": row["game_name"],
+            "nickname": row["nickname"],
+            "email": row["email"],
+            "consent_email": bool(row["consent_email"]),
+            "updated_at": row["updated_at"],
+        }
+        for row in rows
+    ]
+    return {"total": len(items), "registrations": items}
+
+
+@app.get("/", response_class=HTMLResponse)
+async def index_page():
+    html_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "index.html")
+    with open(html_path, "r", encoding="utf-8") as f:
+        return HTMLResponse(content=f.read())
+
+
+if os.path.isdir("static"):
+    app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
+if __name__ == "__main__":
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=False)

@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>6D Server (6dSever) — 1.20.1 Fabric</title>
+  <style>
+    :root {
+      --bg: #0c1017;
+      --panel: #141b26;
+      --panel-2: #1b2433;
+      --text: #eef2f7;
+      --muted: #9aa8bd;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --danger: #f87171;
+      --border: rgba(255, 255, 255, 0.1);
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 24px 18px 64px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding: 20px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 20px;
+    }
+    .title h1 { margin: 0 0 6px; font-size: 1.5rem; }
+    .meta { color: var(--muted); font-size: 0.92rem; }
+    .addr-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 8px;
+      margin-top: 8px;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--accent);
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      transition: 0.15s ease;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary {
+      background: var(--accent);
+      color: #07131d;
+      border-color: transparent;
+      font-weight: 600;
+    }
+    button.success {
+      background: var(--accent-2);
+      color: #05180c;
+      border-color: transparent;
+      font-weight: 600;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1.18rem; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .tab.active { background: var(--accent); color: #07131d; border-color: transparent; font-weight: 600; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; margin-bottom: 4px; font-size: 0.9rem; color: var(--muted); }
+    .field input[type="text"],
+    .field input[type="password"],
+    .field input[type="email"] {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row input { flex: 1; }
+    .checkbox-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin: 14px 0;
+      font-size: 0.92rem;
+    }
+    .mod-group { margin-top: 14px; }
+    .mod-group h3 { font-size: 1rem; margin: 14px 0 8px; color: var(--accent); }
+    .mod-item {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+    .mod-desc { color: var(--muted); font-size: 0.86rem; width: 100%; }
+    .locked-box {
+      padding: 18px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      border: 1px dashed rgba(255, 255, 255, 0.2);
+      color: var(--muted);
+    }
+    .msg { margin-top: 10px; font-size: 0.9rem; }
+    .msg.ok { color: var(--accent-2); }
+    .msg.err { color: var(--danger); }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 460px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .modal-head h3 { margin: 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title">
+        <h1 id="serverTitle">6D Server (6dSever)</h1>
+        <div class="meta">版本：1.20.1 · 加载器：Fabric · 正版验证：False</div>
+        <div class="addr-box">
+          <span>服务器地址：</span>
+          <code id="serverAddr">MC.JasonYang.xyz</code>
+          <button type="button" onclick="copyText('MC.JasonYang.xyz')">复制地址</button>
+        </div>
+        <div class="meta" style="margin-top: 6px;">提示：域名不区分大小写，直接输入 MC.JasonYang.xyz 即可连接。</div>
+      </div>
+      <div id="userActions"></div>
+    </header>
+
+    <!-- 登录 / 注册区（未登录显示） -->
+    <section class="card" id="authCard">
+      <div class="tabs">
+        <button type="button" class="tab active" id="tabLogin" onclick="switchAuthTab('login')">登录</button>
+        <button type="button" class="tab" id="tabRegister" onclick="switchAuthTab('register')">注册（邮箱验证）</button>
+      </div>
+
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <div class="field">
+          <label for="loginAccount">用户名或邮箱</label>
+          <input id="loginAccount" type="text" required placeholder="输入你的用户名或注册邮箱" />
+        </div>
+        <div class="field">
+          <label for="loginPassword">密码</label>
+          <input id="loginPassword" type="password" required placeholder="输入密码" />
+        </div>
+        <button type="submit" class="primary">登录</button>
+      </form>
+
+      <form id="registerForm" style="display: none;" onsubmit="handleRegister(event)">
+        <div class="field">
+          <label for="regUsername">用户名</label>
+          <input id="regUsername" type="text" required placeholder="设置登录用户名" />
+        </div>
+        <div class="field">
+          <label for="regEmail">邮箱</label>
+          <div class="row">
+            <input id="regEmail" type="email" required placeholder="name@example.com" />
+            <button type="button" onclick="handleSendCode()">发送验证码</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="regCode">邮箱验证码</label>
+          <input id="regCode" type="text" required placeholder="输入收到的 6 位验证码" />
+        </div>
+        <div class="field">
+          <label for="regPassword">密码</label>
+          <input id="regPassword" type="password" required minlength="6" placeholder="至少 6 位密码" />
+        </div>
+        <button type="submit" class="primary">注册并登录</button>
+      </form>
+
+      <div id="authMsg" class="msg"></div>
+    </section>
+
+    <!-- 登录后状态与报名概览 -->
+    <section class="card" id="loggedInCard" style="display: none;">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
+        <div>
+          <h2 style="margin-bottom: 4px;">已登录：<span id="currentUserName"></span></h2>
+          <div class="meta" id="currentUserEmail"></div>
+          <div class="meta" id="myRegSummary" style="margin-top: 6px;"></div>
+        </div>
+        <div class="row">
+          <button type="button" class="success" onclick="openRegModal()">报名</button>
+          <button type="button" onclick="handleLogout()">退出登录</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mods 展示区（仅登录后显示） -->
+    <section class="card">
+      <h2>服务器 Mods 清单</h2>
+      <div id="modsLocked" class="locked-box">
+        请先完成<strong>登录</strong>或<strong>注册</strong>。登录后将显示本服“必须安装”与“可选安装”的完整 Mods 列表。
+      </div>
+      <div id="modsContent" style="display: none;"></div>
+    </section>
+  </div>
+
+  <!-- 报名弹窗 -->
+  <div class="modal-backdrop" id="regModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>服务器参与报名</h3>
+        <button type="button" onclick="closeRegModal()">关闭</button>
+      </div>
+      <form id="regForm" onsubmit="handleRegSubmit(event)">
+        <div class="field">
+          <label for="mcUsernameInput">Minecraft 用户名</label>
+          <input id="mcUsernameInput" type="text" required placeholder="例如：Steve_MC" />
+        </div>
+        <div class="field">
+          <label for="displayNameInput">本人昵称（或真名）</label>
+          <input id="displayNameInput" type="text" required placeholder="输入你的昵称或真名" />
+        </div>
+        <label class="checkbox-row">
+          <input id="consentEmailCheckbox" type="checkbox" required />
+          <span>本人同意提供邮箱做联系用途</span>
+        </label>
+        <button type="submit" class="success" style="width: 100%;">报名</button>
+        <div id="regMsg" class="msg"></div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let state = { authenticated: false, user: null, mods: null, my_registration: null };
+
+    function copyText(text) {
+      navigator.clipboard?.writeText(text);
+    }
+
+    function setMsg(elId, text, isOk = false) {
+      const el = document.getElementById(elId);
+      el.textContent = text;
+      el.className = "msg " + (isOk ? "ok" : "err");
+    }
+
+    function switchAuthTab(tab) {
+      const isLogin = tab === "login";
+      document.getElementById("tabLogin").classList.toggle("active", isLogin);
+      document.getElementById("tabRegister").classList.toggle("active", !isLogin);
+      document.getElementById("loginForm").style.display = isLogin ? "block" : "none";
+      document.getElementById("registerForm").style.display = isLogin ? "none" : "block";
+      document.getElementById("authMsg").textContent = "";
+    }
+
+    function renderMods(mods) {
+      const container = document.getElementById("modsContent");
+      if (!mods) {
+        container.style.display = "none";
+        container.innerHTML = "";
+        return;
+      }
+
+      const renderGroup = (title, list) => `
+        <div class="mod-group">
+          <h3>${title}（${list.length}）</h3>
+          ${list.map(m => `
+            <div class="mod-item">
+              <div>
+                <strong>${m.name}</strong><br />
+                <code>${m.file}</code>
+              </div>
+              <button type="button" onclick="copyText('${m.file}')">复制文件名</button>
+              <div class="mod-desc">${m.desc}</div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+
+      container.innerHTML =
+        renderGroup("必须安装", mods.required || []) +
+        renderGroup("可选安装", mods.optional || []);
+      container.style.display = "block";
+    }
+
+    function renderUI() {
+      const authed = !!state.authenticated;
+      document.getElementById("authCard").style.display = authed ? "none" : "block";
+      document.getElementById("loggedInCard").style.display = authed ? "block" : "none";
+      document.getElementById("modsLocked").style.display = authed ? "none" : "block";
+
+      if (authed && state.user) {
+        document.getElementById("currentUserName").textContent = state.user.username;
+        document.getElementById("currentUserEmail").textContent = "联系邮箱：" + state.user.email;
+        const reg = state.my_registration;
+        document.getElementById("myRegSummary").textContent = reg
+          ? `已报名 — 游戏名：${reg.mc_username} ｜ 昵称/真名：${reg.display_name}`
+          : "尚未填写报名信息，点击右侧“报名”按钮填写。";
+      }
+      renderMods(authed ? state.mods : null);
+    }
+
+    async function loadBootstrap() {
+      const res = await fetch("/api/bootstrap", { credentials: "include" });
+      state = await res.json();
+      renderUI();
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          account: document.getElementById("loginAccount").value.trim(),
+          password: document.getElementById("loginPassword").value
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) return setMsg("authMsg", data.detail || "登录失败", false);
+      await loadBootstrap();
+    }
+
+    async function handleSendCode() {
+      const email = document.getElementById("regEmail").value.trim();
+      if (!email) return setMsg("authMsg", "请先填写邮箱地址", false);
+      const res = await fetch("/api/auth/send-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email })
+      });
+      const data = await res.json();
+      setMsg("authMsg", data.message || data.detail, res.ok);
+    }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          username: document.getElementById("regUsername").value.trim(),
+          email: document.getElementById("regEmail").value.trim(),
+          code: document.getElementById("regCode").value.trim(),
+          password: document.getElementById("regPassword").value
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) return setMsg("authMsg", data.detail || "注册失败", false);
+      await loadBootstrap();
+    }
+
+    async function handleLogout() {
+      await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+      await loadBootstrap();
+    }
+
+    function openRegModal() {
+      const reg = state.my_registration;
+      document.getElementById("mcUsernameInput").value = reg ? reg.mc_username : "";
+      document.getElementById("displayNameInput").value = reg ? reg.display_name : "";
+      document.getElementById("consentEmailCheckbox").checked = reg ? !!reg.consent_email : false;
+      document.getElementById("regMsg").textContent = "";
+      document.getElementById("regModal").classList.add("open");
+    }
+
+    function closeRegModal() {
+      document.getElementById("regModal").classList.remove("open");
+    }
+
+    async function handleRegSubmit(e) {
+      e.preventDefault();
+      const consent = document.getElementById("consentEmailCheckbox").checked;
+      if (!consent) {
+        return setMsg("regMsg", "请先勾选“本人同意提供邮箱做联系用途”", false);
+      }
+      const res = await fetch("/api/registrations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          mc_username: document.getElementById("mcUsernameInput").value.trim(),
+          display_name: document.getElementById("displayNameInput").value.trim(),
+          consent_email: consent
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) return setMsg("regMsg", data.detail || "提交失败", false);
+      setMsg("regMsg", data.message, true);
+      await loadBootstrap();
+      setTimeout(closeRegModal, 600);
+    }
+
+    loadBootstrap();
+  </script>
+</body>
+</html>
