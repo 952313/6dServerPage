@@ -3,21 +3,20 @@ import secrets
 import hashlib
 import sqlite3
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import Optional, Literal
 
 import aiosqlite
 import uvicorn
 from aiosmtplib import SMTP
 from email.message import EmailMessage
-from fastapi import FastAPI, Request, Response, HTTPException, Depends, Query
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, Request, Response, HTTPException, Depends
+from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, EmailStr, Field
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 
 
 def load_dotenv(dotenv_path: str = ".env") -> None:
-    """无第三方依赖读取 .env 键值对，已存在的系统环境变量不覆盖。"""
     if not os.path.isfile(dotenv_path):
         return
     with open(dotenv_path, "r", encoding="utf-8") as f:
@@ -35,16 +34,22 @@ def load_dotenv(dotenv_path: str = ".env") -> None:
 
 load_dotenv()
 
-# ==================== 配置区（从 .env / 环境变量读取） ====================
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# ==================== 配置区 ====================
 APP_NAME = "6D Server (6dSever)"
 SERVER_ADDR = "MC.JasonYang.xyz"
 MC_VERSION = "1.20.1"
 LOADER = "Fabric"
 ONLINE_MODE = False
 
+# 主图目录（相对项目根目录或绝对路径）
+PICS_DIR = os.getenv("PICS_DIR", os.path.join(BASE_DIR, "pics"))
+# 模组存放目录
+MODS_DIR = os.getenv("MODS_DIR", os.path.join(BASE_DIR, "mods"))
+
 SECRET_KEY = os.getenv("APP_SECRET_KEY", secrets.token_hex(32))
-ADMIN_TOKEN = os.getenv("ADMIN_VIEW_TOKEN", "change-this-admin-token")
-DB_PATH = os.getenv("DB_PATH", "server_portal.db")
+DB_PATH = os.getenv("DB_PATH", os.path.join(BASE_DIR, "server_portal.db"))
 
 SMTP_HOST = os.getenv("SMTP_HOST", "smtp.resend.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "465"))
@@ -54,10 +59,11 @@ SMTP_FROM = os.getenv("SMTP_FROM", "HomeAssistant@JasonYang.xyz")
 SMTP_USE_TLS = os.getenv("SMTP_USE_TLS", "true").lower() == "true"
 
 COOKIE_NAME = "sixd_session"
-SESSION_MAX_AGE = 60 * 60 * 24 * 7  # 7 天
+SESSION_MAX_AGE = 60 * 60 * 24 * 7
 
 serializer = URLSafeTimedSerializer(SECRET_KEY, salt="sixd-session-v1")
 
+# 清理 .disabled 后的可用 Mods 列表（实际磁盘文件名可带 (1)）
 MODS_DATA = {
     "required": [
         {
@@ -145,6 +151,10 @@ MODS_DATA = {
     ]
 }
 
+ALLOWED_MOD_FILES = {
+    m["file"] for group in MODS_DATA.values() for m in group
+}
+
 app = FastAPI(title=f"{APP_NAME} Portal")
 
 
@@ -172,14 +182,79 @@ def verify_password(password: str, stored_hash: str) -> bool:
     return secrets.compare_digest(computed, expected_digest)
 
 
+def resolve_mod_file_path(clean_filename: str) -> Optional[str]:
+    """根据干净的文件名在 MODS_DIR 中定位实际 .jar 文件（兼容带 (1) 的文件名）。"""
+    safe_name = os.path.basename(clean_filename)
+    if safe_name != clean_filename or safe_name not in ALLOWED_MOD_FILES:
+        return None
+    if not os.path.isdir(MODS_DIR):
+        return None
+
+    direct_path = os.path.join(MODS_DIR, safe_name)
+    if os.path.isfile(direct_path):
+        return direct_path
+
+    stem, ext = os.path.splitext(safe_name)
+    for entry in os.listdir(MODS_DIR):
+        if entry.endswith(".disabled"):
+            continue
+        full = os.path.join(MODS_DIR, entry)
+        if not os.path.isfile(full):
+            continue
+        if entry == safe_name or (entry.startswith(stem) and entry.endswith(ext)):
+            return full
+    return None
+
+
+def list_main_pics() -> list[str]:
+    """扫描主图目录并返回图片 URL 列表。"""
+    if not os.path.isdir(PICS_DIR):
+        return []
+    exts = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+    files = [
+        f for f in sorted(os.listdir(PICS_DIR))
+        if os.path.isfile(os.path.join(PICS_DIR, f)) and os.path.splitext(f)[1].lower() in exts
+    ]
+    return [f"/pics/{f}" for f in files]
+
+
 async def send_verification_email(to_email: str, code: str) -> None:
     subject = f"[{APP_NAME}] 注册邮箱验证码"
-    body = (
+    plain_body = (
         f"你好！\n\n"
         f"你正在注册 {APP_NAME}（服务器地址：{SERVER_ADDR}，不区分大小写）账号。\n"
         f"本次邮箱验证码为：{code}\n"
         f"验证码 10 分钟内有效。如非本人操作，请忽略此邮件。"
     )
+    html_body = f"""\
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+</head>
+<body style="margin:0;padding:24px;background-color:#0c1017;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;color:#eef2f7;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;margin:0 auto;background-color:#141b26;border:1px solid rgba(255,255,255,0.12);border-radius:14px;overflow:hidden;">
+    <tr>
+      <td style="padding:24px 28px 12px;">
+        <div style="font-size:12px;letter-spacing:1px;color:#38bdf8;font-weight:600;text-transform:uppercase;">{APP_NAME}</div>
+        <h2 style="margin:6px 0 0;font-size:20px;font-weight:700;color:#ffffff;">邮箱验证码确认</h2>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:8px 28px 20px;font-size:14px;line-height:1.7;color:#cbd5e1;">
+        <p style="margin:0 0 14px;">你好，你正在注册 <strong>{APP_NAME}</strong>（服务器地址：<code>{SERVER_ADDR}</code>，不区分大小写）。请使用下方验证码完成注册：</p>
+        <div style="margin:18px 0;padding:18px 16px;text-align:center;background-color:#0b1320;border:2px solid #38bdf8;border-radius:10px;">
+          <div style="font-size:12px;color:#94a3b8;margin-bottom:6px;">本次验证码（10 分钟内有效）</div>
+          <div style="display:inline-block;padding:6px 18px;border:1px dashed rgba(56,189,248,0.65);border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:30px;font-weight:700;letter-spacing:8px;color:#38bdf8;">{code}</div>
+        </div>
+        <p style="margin:14px 0 0;font-size:12px;color:#94a3b8;">如非本人操作，请忽略此邮件，账号不会被创建。</p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+"""
 
     if not SMTP_HOST or not SMTP_USER or not SMTP_PASSWORD:
         print(f"[DEV SMTP] 未配置完整 SMTP 凭据，发往 {to_email} 的验证码为: {code}")
@@ -189,7 +264,8 @@ async def send_verification_email(to_email: str, code: str) -> None:
     msg["From"] = SMTP_FROM
     msg["To"] = to_email
     msg["Subject"] = subject
-    msg.set_content(body)
+    msg.set_content(plain_body)
+    msg.add_alternative(html_body, subtype="html")
 
     smtp = SMTP(
         hostname=SMTP_HOST,
@@ -210,9 +286,15 @@ async def init_db() -> None:
                 username TEXT NOT NULL UNIQUE,
                 email TEXT NOT NULL UNIQUE,
                 password_hash TEXT NOT NULL,
+                role TEXT NOT NULL DEFAULT 'user',
                 created_at TEXT NOT NULL
             )
         """)
+        cur = await db.execute("PRAGMA table_info(users)")
+        cols = [r[1] for r in await cur.fetchall()]
+        if "role" not in cols:
+            await db.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
+
         await db.execute("""
             CREATE TABLE IF NOT EXISTS email_codes (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -255,7 +337,7 @@ async def get_current_user(request: Request) -> Optional[dict]:
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
         cur = await db.execute(
-            "SELECT id, username, email, created_at FROM users WHERE id = ?",
+            "SELECT id, username, email, role, created_at FROM users WHERE id = ?",
             (user_id,)
         )
         row = await cur.fetchone()
@@ -268,6 +350,18 @@ async def require_user(user: Optional[dict] = Depends(get_current_user)) -> dict
     return user
 
 
+async def require_admin(user: dict = Depends(require_user)) -> dict:
+    if user["role"] not in ("admin", "super_admin"):
+        raise HTTPException(status_code=403, detail="仅管理员可查看此信息。")
+    return user
+
+
+async def require_super_admin(user: dict = Depends(require_user)) -> dict:
+    if user["role"] != "super_admin":
+        raise HTTPException(status_code=403, detail="仅超级管理员可执行此操作。")
+    return user
+
+
 class SendCodeRequest(BaseModel):
     email: EmailStr
 
@@ -276,6 +370,7 @@ class RegisterRequest(BaseModel):
     username: str = Field(..., min_length=2, max_length=32, pattern=r"^[A-Za-z0-9_\-\u4e00-\u9fa5]+$")
     email: EmailStr
     password: str = Field(..., min_length=6, max_length=128)
+    password_confirm: str = Field(..., min_length=6, max_length=128)
     code: str = Field(..., min_length=4, max_length=10)
 
 
@@ -288,6 +383,11 @@ class RegistrationSubmitRequest(BaseModel):
     mc_username: str = Field(..., min_length=1, max_length=32)
     display_name: str = Field(..., min_length=1, max_length=64)
     consent_email: bool = Field(...)
+
+
+class SetRoleRequest(BaseModel):
+    target_user_id: int
+    role: Literal["admin", "user"]
 
 
 @app.get("/api/bootstrap")
@@ -321,14 +421,32 @@ async def bootstrap(user: Optional[dict] = Depends(get_current_user)):
             "loader": LOADER,
             "online_mode": ONLINE_MODE,
         },
+        "pics": list_main_pics(),
         "authenticated": user is not None,
         "user": (
-            {"id": user["id"], "username": user["username"], "email": user["email"]}
+            {
+                "id": user["id"],
+                "username": user["username"],
+                "email": user["email"],
+                "role": user["role"],
+            }
             if user else None
         ),
         "mods": MODS_DATA if user else None,
         "my_registration": my_reg,
     }
+
+
+@app.get("/api/mods/download/{filename}")
+async def download_mod(filename: str, user: dict = Depends(require_user)):
+    file_path = resolve_mod_file_path(filename)
+    if not file_path or not os.path.isfile(file_path):
+        raise HTTPException(status_code=404, detail="未找到对应的 Mod 文件。")
+    return FileResponse(
+        path=file_path,
+        filename=filename,
+        media_type="application/java-archive",
+    )
 
 
 @app.post("/api/auth/send-code")
@@ -352,11 +470,14 @@ async def send_code(payload: SendCodeRequest):
         await db.commit()
 
     await send_verification_email(email_norm, code)
-    return {"message": "验证码已发送，请查收邮箱（10 分钟内有效）。"}
+    return {"message": "已发送"}
 
 
 @app.post("/api/auth/register")
 async def register(payload: RegisterRequest, response: Response):
+    if not secrets.compare_digest(payload.password, payload.password_confirm):
+        raise HTTPException(status_code=400, detail="两次输入的密码不一致，请重新确认。")
+
     username_clean = payload.username.strip()
     email_norm = payload.email.strip().lower()
     code_clean = payload.code.strip()
@@ -389,16 +510,20 @@ async def register(payload: RegisterRequest, response: Response):
         if not secrets.compare_digest(code_row["code"], code_clean):
             raise HTTPException(status_code=400, detail="验证码错误。")
 
+        cur = await db.execute("SELECT COUNT(*) AS cnt FROM users")
+        count_row = await cur.fetchone()
+        assigned_role = "super_admin" if (count_row and count_row["cnt"] == 0) else "user"
+
         pw_hash = hash_password(payload.password)
         now = utc_now_iso()
 
         try:
             cur = await db.execute(
                 """
-                INSERT INTO users (username, email, password_hash, created_at)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO users (username, email, password_hash, role, created_at)
+                VALUES (?, ?, ?, ?, ?)
                 """,
-                (username_clean, email_norm, pw_hash, now)
+                (username_clean, email_norm, pw_hash, assigned_role, now)
             )
             user_id = cur.lastrowid
             await db.execute("UPDATE email_codes SET used = 1 WHERE id = ?", (code_row["id"],))
@@ -416,8 +541,8 @@ async def register(payload: RegisterRequest, response: Response):
         path="/"
     )
     return {
-        "message": "注册并登录成功！",
-        "user": {"id": user_id, "username": username_clean, "email": email_norm}
+        "message": "注册并登录成功！" + ("（你已自动成为超级管理员）" if assigned_role == "super_admin" else ""),
+        "user": {"id": user_id, "username": username_clean, "email": email_norm, "role": assigned_role}
     }
 
 
@@ -429,7 +554,7 @@ async def login(payload: LoginRequest, response: Response):
         db.row_factory = aiosqlite.Row
         cur = await db.execute(
             """
-            SELECT id, username, email, password_hash
+            SELECT id, username, email, password_hash, role
             FROM users
             WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)
             """,
@@ -451,7 +576,7 @@ async def login(payload: LoginRequest, response: Response):
     )
     return {
         "message": "登录成功！",
-        "user": {"id": row["id"], "username": row["username"], "email": row["email"]}
+        "user": {"id": row["id"], "username": row["username"], "email": row["email"], "role": row["role"]}
     }
 
 
@@ -511,23 +636,26 @@ async def submit_registration(
     }
 
 
-@app.get("/api/admin/registrations")
-async def admin_list_registrations(
-    token: str = Query(..., description="管理员查看令牌")
-):
-    if not secrets.compare_digest(token, ADMIN_TOKEN):
-        raise HTTPException(status_code=403, detail="无权访问报名名单。")
-
+@app.get("/api/admin/overview")
+async def admin_overview(admin_user: dict = Depends(require_admin)):
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
-        cur = await db.execute(
+
+        cur_users = await db.execute(
+            "SELECT id, username, email, role, created_at FROM users ORDER BY id ASC"
+        )
+        users_rows = [dict(r) for r in await cur_users.fetchall()]
+
+        cur_regs = await db.execute(
             """
             SELECT
                 r.id,
+                r.user_id,
                 u.username AS name,
+                u.email AS email,
+                u.role AS role,
                 r.mc_username AS game_name,
                 r.display_name AS nickname,
-                u.email AS email,
                 r.consent_email,
                 r.updated_at
             FROM registrations r
@@ -535,32 +663,71 @@ async def admin_list_registrations(
             ORDER BY r.updated_at DESC
             """
         )
-        rows = await cur.fetchall()
+        reg_rows = [
+            {
+                "id": r["id"],
+                "user_id": r["user_id"],
+                "name": r["name"],
+                "email": r["email"],
+                "role": r["role"],
+                "game_name": r["game_name"],
+                "nickname": r["nickname"],
+                "consent_email": bool(r["consent_email"]),
+                "updated_at": r["updated_at"],
+            }
+            for r in await cur_regs.fetchall()
+        ]
 
-    items = [
-        {
-            "id": row["id"],
-            "name": row["name"],
-            "game_name": row["game_name"],
-            "nickname": row["nickname"],
-            "email": row["email"],
-            "consent_email": bool(row["consent_email"]),
-            "updated_at": row["updated_at"],
-        }
-        for row in rows
-    ]
-    return {"total": len(items), "registrations": items}
+    return {
+        "viewer_role": admin_user["role"],
+        "users_total": len(users_rows),
+        "users": users_rows,
+        "registrations_total": len(reg_rows),
+        "registrations": reg_rows,
+    }
+
+
+@app.post("/api/admin/set-role")
+async def set_user_role(
+    payload: SetRoleRequest,
+    super_admin: dict = Depends(require_super_admin)
+):
+    if payload.target_user_id == super_admin["id"]:
+        raise HTTPException(status_code=400, detail="不能修改超级管理员自身的角色。")
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            "SELECT id, username, role FROM users WHERE id = ?",
+            (payload.target_user_id,)
+        )
+        target = await cur.fetchone()
+        if not target:
+            raise HTTPException(status_code=404, detail="目标用户不存在。")
+        if target["role"] == "super_admin":
+            raise HTTPException(status_code=400, detail="不能修改超级管理员角色。")
+
+        await db.execute(
+            "UPDATE users SET role = ? WHERE id = ?",
+            (payload.role, payload.target_user_id)
+        )
+        await db.commit()
+
+    return {"message": f"已将 {target['username']} 的角色更新为 {payload.role}。"}
 
 
 @app.get("/", response_class=HTMLResponse)
 async def index_page():
-    html_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "index.html")
+    html_path = os.path.join(BASE_DIR, "static", "index.html")
     with open(html_path, "r", encoding="utf-8") as f:
         return HTMLResponse(content=f.read())
 
 
-if os.path.isdir("static"):
-    app.mount("/static", StaticFiles(directory="static"), name="static")
+if os.path.isdir(PICS_DIR):
+    app.mount("/pics", StaticFiles(directory=PICS_DIR), name="pics")
+
+if os.path.isdir(os.path.join(BASE_DIR, "static")):
+    app.mount("/static", StaticFiles(directory=os.path.join(BASE_DIR, "static")), name="static")
 
 
 if __name__ == "__main__":
