@@ -389,8 +389,12 @@ async def send_password_reset_email(to_email: str, code: str) -> None:
 
 
 async def init_db() -> None:
-    async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute("""
+  async with aiosqlite.connect(DB_PATH) as db:
+    await db.execute("PRAGMA journal_mode=WAL;")
+    await db.execute("PRAGMA synchronous=NORMAL;")
+    await db.execute("PRAGMA busy_timeout=5000;")
+
+    await db.execute("""
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 username TEXT NOT NULL UNIQUE,
@@ -400,12 +404,14 @@ async def init_db() -> None:
                 created_at TEXT NOT NULL
             )
         """)
-        cur = await db.execute("PRAGMA table_info(users)")
-        cols = [r[1] for r in await cur.fetchall()]
-        if "role" not in cols:
-            await db.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
+    cur = await db.execute("PRAGMA table_info(users)")
+    cols = [r[1] for r in await cur.fetchall()]
+    if "role" not in cols:
+      await db.execute(
+          "ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'"
+      )
 
-        await db.execute("""
+    await db.execute("""
             CREATE TABLE IF NOT EXISTS email_codes (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 email TEXT NOT NULL,
@@ -416,12 +422,15 @@ async def init_db() -> None:
                 created_at TEXT NOT NULL
             )
         """)
-        cur_codes = await db.execute("PRAGMA table_info(email_codes)")
-        code_cols = [r[1] for r in await cur_codes.fetchall()]
-        if "purpose" not in code_cols:
-            await db.execute("ALTER TABLE email_codes ADD COLUMN purpose TEXT NOT NULL DEFAULT 'register'")
+    cur_codes = await db.execute("PRAGMA table_info(email_codes)")
+    code_cols = [r[1] for r in await cur_codes.fetchall()]
+    if "purpose" not in code_cols:
+      await db.execute(
+          "ALTER TABLE email_codes ADD COLUMN purpose TEXT NOT NULL DEFAULT"
+          " 'register'"
+      )
 
-        await db.execute("""
+    await db.execute("""
             CREATE TABLE IF NOT EXISTS email_cooldowns (
                 email TEXT NOT NULL,
                 purpose TEXT NOT NULL,
@@ -430,7 +439,7 @@ async def init_db() -> None:
             )
         """)
 
-        await db.execute("""
+    await db.execute("""
             CREATE TABLE IF NOT EXISTS registrations (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER NOT NULL UNIQUE,
@@ -441,7 +450,7 @@ async def init_db() -> None:
                 FOREIGN KEY (user_id) REFERENCES users (id)
             )
         """)
-        await db.commit()
+    await db.commit()
 
 
 @app.on_event("startup")

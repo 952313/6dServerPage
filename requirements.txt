@@ -4,3 +4,4 @@ aiosqlite>=0.20.0
 aiosmtplib>=3.0.0
 itsdangerous>=2.2.0
 pydantic[email]>=2.9.0
+mcrcon
