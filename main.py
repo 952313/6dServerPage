@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 import os
 import secrets
 import hashlib
@@ -9,8 +10,8 @@ import aiosqlite
 import uvicorn
 from aiosmtplib import SMTP
 from email.message import EmailMessage
-from fastapi import FastAPI, Request, Response, HTTPException, Depends
-from fastapi.responses import HTMLResponse, FileResponse
+from fastapi import FastAPI, Request, Response, HTTPException, Depends, status
+from fastapi.responses import HTMLResponse, FileResponse, RedirectResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, EmailStr, Field
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
@@ -46,7 +47,7 @@ ONLINE_MODE = False
 # 邮件发送冷却时间（秒），刷新页面后仍生效
 EMAIL_COOLDOWN_SECONDS = 60
 
-# GitHub Page 链接（后续填入你的链接）
+# GitHub Page 链接
 GITHUB_PAGES_URL = "https://github.com/952313/6dServerPage"
 
 # 主图目录（相对项目根目录或绝对路径）
@@ -64,8 +65,10 @@ SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 SMTP_FROM = os.getenv("SMTP_FROM", "HomeAssistant@JasonYang.xyz")
 SMTP_USE_TLS = os.getenv("SMTP_USE_TLS", "true").lower() == "true"
 
+# 会话 Cookie 安全配置（HTTPS 环境下可设置 COOKIE_SECURE=true）
 COOKIE_NAME = "sixd_session"
 SESSION_MAX_AGE = 60 * 60 * 24 * 7
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() == "true"
 
 serializer = URLSafeTimedSerializer(SECRET_KEY, salt="sixd-session-v1")
 
@@ -177,8 +180,6 @@ ALLOWED_MOD_FILES = {
     m["file"] for group in MODS_DATA.values() for m in group
 }
 
-app = FastAPI(title=f"{APP_NAME} Portal")
-
 
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
@@ -256,6 +257,14 @@ def list_main_pics() -> list[str]:
         if os.path.isfile(os.path.join(PICS_DIR, f)) and os.path.splitext(f)[1].lower() in exts
     ]
     return [f"/pics/{f}" for f in files]
+
+
+async def configure_db(db: aiosqlite.Connection) -> None:
+    """为已打开的 aiosqlite 连接配置 WAL 模式与并发参数。"""
+    await db.execute("PRAGMA journal_mode=WAL;")
+    await db.execute("PRAGMA synchronous=NORMAL;")
+    await db.execute("PRAGMA busy_timeout=5000;")
+    await db.execute("PRAGMA foreign_keys=ON;")
 
 
 async def get_cooldown_remaining(db: aiosqlite.Connection, email_norm: str, purpose: str) -> int:
@@ -389,29 +398,43 @@ async def send_password_reset_email(to_email: str, code: str) -> None:
 
 
 async def init_db() -> None:
-  async with aiosqlite.connect(DB_PATH) as db:
-    await db.execute("PRAGMA journal_mode=WAL;")
-    await db.execute("PRAGMA synchronous=NORMAL;")
-    await db.execute("PRAGMA busy_timeout=5000;")
+    db_dir = os.path.dirname(os.path.abspath(DB_PATH))
+    if db_dir:
+        os.makedirs(db_dir, exist_ok=True)
 
-    await db.execute("""
+    async with aiosqlite.connect(DB_PATH) as db:
+        await configure_db(db)
+
+        cur_mode = await db.execute("PRAGMA journal_mode;")
+        mode_row = await cur_mode.fetchone()
+        if mode_row:
+            print(f"[SQLite] journal_mode = {mode_row[0]}")
+
+        await db.execute("""
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 username TEXT NOT NULL UNIQUE,
                 email TEXT NOT NULL UNIQUE,
                 password_hash TEXT NOT NULL,
                 role TEXT NOT NULL DEFAULT 'user',
+                is_banned INTEGER NOT NULL DEFAULT 0,
+                ban_reason TEXT NOT NULL DEFAULT '',
+                banned_at TEXT,
                 created_at TEXT NOT NULL
             )
         """)
-    cur = await db.execute("PRAGMA table_info(users)")
-    cols = [r[1] for r in await cur.fetchall()]
-    if "role" not in cols:
-      await db.execute(
-          "ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'"
-      )
+        cur = await db.execute("PRAGMA table_info(users)")
+        cols = [r[1] for r in await cur.fetchall()]
+        if "role" not in cols:
+            await db.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
+        if "is_banned" not in cols:
+            await db.execute("ALTER TABLE users ADD COLUMN is_banned INTEGER NOT NULL DEFAULT 0")
+        if "ban_reason" not in cols:
+            await db.execute("ALTER TABLE users ADD COLUMN ban_reason TEXT NOT NULL DEFAULT ''")
+        if "banned_at" not in cols:
+            await db.execute("ALTER TABLE users ADD COLUMN banned_at TEXT")
 
-    await db.execute("""
+        await db.execute("""
             CREATE TABLE IF NOT EXISTS email_codes (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 email TEXT NOT NULL,
@@ -422,15 +445,12 @@ async def init_db() -> None:
                 created_at TEXT NOT NULL
             )
         """)
-    cur_codes = await db.execute("PRAGMA table_info(email_codes)")
-    code_cols = [r[1] for r in await cur_codes.fetchall()]
-    if "purpose" not in code_cols:
-      await db.execute(
-          "ALTER TABLE email_codes ADD COLUMN purpose TEXT NOT NULL DEFAULT"
-          " 'register'"
-      )
+        cur_codes = await db.execute("PRAGMA table_info(email_codes)")
+        code_cols = [r[1] for r in await cur_codes.fetchall()]
+        if "purpose" not in code_cols:
+            await db.execute("ALTER TABLE email_codes ADD COLUMN purpose TEXT NOT NULL DEFAULT 'register'")
 
-    await db.execute("""
+        await db.execute("""
             CREATE TABLE IF NOT EXISTS email_cooldowns (
                 email TEXT NOT NULL,
                 purpose TEXT NOT NULL,
@@ -439,7 +459,7 @@ async def init_db() -> None:
             )
         """)
 
-    await db.execute("""
+        await db.execute("""
             CREATE TABLE IF NOT EXISTS registrations (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER NOT NULL UNIQUE,
@@ -447,15 +467,87 @@ async def init_db() -> None:
                 display_name TEXT NOT NULL,
                 consent_email INTEGER NOT NULL DEFAULT 1,
                 updated_at TEXT NOT NULL,
-                FOREIGN KEY (user_id) REFERENCES users (id)
+                FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
             )
         """)
-    await db.commit()
+        await db.commit()
 
 
-@app.on_event("startup")
-async def on_startup() -> None:
+@asynccontextmanager
+async def lifespan(_: FastAPI):
     await init_db()
+    yield
+
+
+app = FastAPI(title=f"{APP_NAME} Portal", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def enforce_http_semantics_and_security_headers(request: Request, call_next):
+    # 1. 严格限制修改类接口仅允许 POST
+    if request.url.path.startswith("/api/"):
+        if request.url.path in (
+            "/api/auth/send-code",
+            "/api/auth/forgot-password",
+            "/api/auth/reset-password",
+            "/api/auth/register",
+            "/api/auth/login",
+            "/api/auth/logout",
+            "/api/registrations",
+            "/api/admin/set-role",
+            "/api/admin/ban-user",
+            "/api/admin/unban-user",
+            "/api/admin/update-registration",
+            "/api/admin/delete-user",
+        ) and request.method != "POST":
+            return JSONResponse(
+                status_code=status.HTTP_405_METHOD_NOT_ALLOWED,
+                content={"detail": f"该修改接口仅支持 POST 方法，不支持 {request.method}。"},
+                headers={"Allow": "POST"},
+            )
+
+        # 2. 对所有非 GET/HEAD 的 /api/ 请求校验 Origin / Referer（同源防护）
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            origin = request.headers.get("origin")
+            referer = request.headers.get("referer")
+            expected_host = request.headers.get("host")
+
+            def _is_same_host(url_val: Optional[str]) -> bool:
+                if not url_val or not expected_host:
+                    return False
+                try:
+                    from urllib.parse import urlparse
+                    parsed = urlparse(url_val)
+                    return parsed.netloc.lower() == expected_host.lower()
+                except Exception:
+                    return False
+
+            if origin:
+                if not _is_same_host(origin):
+                    return JSONResponse(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        content={"detail": "跨站请求已被拒绝（Origin 不匹配）。"},
+                    )
+            elif referer:
+                if not _is_same_host(referer):
+                    return JSONResponse(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        content={"detail": "跨站请求已被拒绝（Referer 不匹配）。"},
+                    )
+
+    response = await call_next(request)
+
+    # 3. 统一添加安全响应头
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    response.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
+        "script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self';"
+    )
+    return response
 
 
 async def get_current_user(request: Request) -> Optional[dict]:
@@ -469,9 +561,13 @@ async def get_current_user(request: Request) -> Optional[dict]:
         return None
 
     async with aiosqlite.connect(DB_PATH) as db:
+        await configure_db(db)
         db.row_factory = aiosqlite.Row
         cur = await db.execute(
-            "SELECT id, username, email, role, created_at FROM users WHERE id = ?",
+            """
+            SELECT id, username, email, role, is_banned, ban_reason, banned_at, created_at
+            FROM users WHERE id = ?
+            """,
             (user_id,)
         )
         row = await cur.fetchone()
@@ -481,6 +577,9 @@ async def get_current_user(request: Request) -> Optional[dict]:
 async def require_user(user: Optional[dict] = Depends(get_current_user)) -> dict:
     if not user:
         raise HTTPException(status_code=401, detail="请先登录后再进行操作。")
+    if bool(user.get("is_banned")):
+        reason = user.get("ban_reason") or "未说明原因"
+        raise HTTPException(status_code=403, detail=f"你的账户已被封禁（原因：{reason}），无法执行此操作。")
     return user
 
 
@@ -494,6 +593,25 @@ async def require_super_admin(user: dict = Depends(require_user)) -> dict:
     if user["role"] != "super_admin":
         raise HTTPException(status_code=403, detail="仅超级管理员可执行此操作。")
     return user
+
+
+def can_actor_manage_target(actor: dict, target: dict) -> tuple[bool, str]:
+    """
+    权限矩阵校验：
+    - super_admin 可管理普通 user 与 admin（不可管理自身或另一 super_admin）
+    - admin 仅可管理普通 user（不可管理 admin、super_admin 或自身）
+    """
+    if actor["id"] == target["id"]:
+        return False, "不能对自身执行此管理操作。"
+    if target["role"] == "super_admin":
+        return False, "不能对超级管理员执行此管理操作。"
+    if actor["role"] == "super_admin":
+        return True, ""
+    if actor["role"] == "admin":
+        if target["role"] == "admin":
+            return False, "普通管理员不能对其他管理员执行封禁、修改报名或删除操作。"
+        return True, ""
+    return False, "权限不足。"
 
 
 class SendCodeRequest(BaseModel):
@@ -535,15 +653,69 @@ class SetRoleRequest(BaseModel):
     role: Literal["admin", "user"]
 
 
+class BanUserRequest(BaseModel):
+    target_user_id: int
+    reason: str = Field(default="", max_length=200)
+
+
+class UnbanUserRequest(BaseModel):
+    target_user_id: int
+
+
+class AdminUpdateRegistrationRequest(BaseModel):
+    target_user_id: int
+    mc_username: str = Field(..., min_length=1, max_length=32)
+    display_name: str = Field(..., min_length=1, max_length=64)
+    consent_email: bool = Field(default=True)
+
+
+class DeleteUserRequest(BaseModel):
+    target_user_id: int
+
+
+def render_html_page(filename: str) -> HTMLResponse:
+    html_path = os.path.join(BASE_DIR, "static", filename)
+    with open(html_path, "r", encoding="utf-8") as f:
+        return HTMLResponse(content=f.read())
+
+
+# ==================== 页面路由（纯 GET 读取/跳转） ====================
+@app.get("/", response_class=HTMLResponse)
+async def index_page():
+    return render_html_page("index.html")
+
+
+@app.get("/login", response_class=HTMLResponse)
+async def login_page(user: Optional[dict] = Depends(get_current_user)):
+    if user is not None and not bool(user.get("is_banned")):
+        return RedirectResponse(url="/", status_code=status.HTTP_302_FOUND)
+    return render_html_page("login.html")
+
+
+@app.get("/mods", response_class=HTMLResponse)
+async def mods_page(user: Optional[dict] = Depends(get_current_user)):
+    if user is None:
+        return RedirectResponse(url="/login", status_code=status.HTTP_302_FOUND)
+    if bool(user.get("is_banned")):
+        return RedirectResponse(url="/", status_code=status.HTTP_302_FOUND)
+    return render_html_page("mods.html")
+
+
+# ==================== 只读查询接口（GET） ====================
 @app.get("/api/bootstrap")
 async def bootstrap(
     reg_email: Optional[str] = None,
     reset_account: Optional[str] = None,
     user: Optional[dict] = Depends(get_current_user)
 ):
+    is_banned = bool(user.get("is_banned")) if user else False
     my_reg = None
+    has_reg_record = False
+    reg_valid = False
+
     if user:
         async with aiosqlite.connect(DB_PATH) as db:
+            await configure_db(db)
             db.row_factory = aiosqlite.Row
             cur = await db.execute(
                 """
@@ -554,16 +726,21 @@ async def bootstrap(
             )
             row = await cur.fetchone()
             if row:
+                has_reg_record = True
+                # 账户被封禁后，报名信息无效
+                reg_valid = not is_banned
                 my_reg = {
                     "mc_username": row["mc_username"],
                     "display_name": row["display_name"],
                     "consent_email": bool(row["consent_email"]),
                     "updated_at": row["updated_at"],
+                    "valid": reg_valid,
                 }
 
     reg_cd = 0
     reset_cd = 0
     async with aiosqlite.connect(DB_PATH) as db:
+        await configure_db(db)
         if reg_email and reg_email.strip():
             reg_cd = await get_cooldown_remaining(db, reg_email.strip().lower(), "register")
 
@@ -577,6 +754,8 @@ async def bootstrap(
             urow = await cur.fetchone()
             target_email = urow["email"].strip().lower() if urow else acc.lower()
             reset_cd = await get_cooldown_remaining(db, target_email, "reset")
+
+    effective_auth = bool(user is not None and not is_banned)
 
     return {
         "server": {
@@ -595,19 +774,36 @@ async def bootstrap(
         "github_pages_url": GITHUB_PAGES_URL,
         "admins_intro": ADMINS_INTRO,
         "pics": list_main_pics(),
-        "authenticated": user is not None,
+        "authenticated": effective_auth,
+        "banned_session": bool(user is not None and is_banned),
+        "ban_info": (
+            {
+                "reason": user.get("ban_reason") or "未说明原因",
+                "banned_at": user.get("banned_at"),
+            }
+            if (user and is_banned) else None
+        ),
         "user": (
             {
                 "id": user["id"],
                 "username": user["username"],
                 "email": user["email"],
                 "role": user["role"],
+                "is_banned": is_banned,
+                "ban_reason": user.get("ban_reason") or "",
             }
             if user else None
         ),
-        "mods": MODS_DATA if user else None,
+        "mods": MODS_DATA if effective_auth else None,
         "my_registration": my_reg,
+        "has_registered": has_reg_record,
+        "registration_valid": reg_valid,
     }
+
+
+@app.get("/api/mods")
+async def get_mods(user: dict = Depends(require_user)):
+    return {"mods": MODS_DATA}
 
 
 @app.get("/api/mods/download/{filename}")
@@ -622,11 +818,80 @@ async def download_mod(filename: str, user: dict = Depends(require_user)):
     )
 
 
+@app.get("/api/admin/overview")
+async def admin_overview(admin_user: dict = Depends(require_admin)):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await configure_db(db)
+        db.row_factory = aiosqlite.Row
+
+        cur_users = await db.execute(
+            """
+            SELECT id, username, email, role, is_banned, ban_reason, banned_at, created_at
+            FROM users ORDER BY id ASC
+            """
+        )
+        users_rows = []
+        for r in await cur_users.fetchall():
+            d = dict(r)
+            d["is_banned"] = bool(d["is_banned"])
+            users_rows.append(d)
+
+        cur_regs = await db.execute(
+            """
+            SELECT
+                u.id AS user_id,
+                u.username AS name,
+                u.email AS email,
+                u.role AS role,
+                u.is_banned AS is_banned,
+                u.ban_reason AS ban_reason,
+                r.id AS reg_id,
+                r.mc_username AS game_name,
+                r.display_name AS nickname,
+                r.consent_email,
+                r.updated_at
+            FROM registrations r
+            JOIN users u ON u.id = r.user_id
+            ORDER BY r.updated_at DESC
+            """
+        )
+        reg_rows = []
+        for r in await cur_regs.fetchall():
+            user_banned = bool(r["is_banned"])
+            reg_rows.append({
+                "id": r["reg_id"],
+                "user_id": r["user_id"],
+                "name": r["name"],
+                "email": r["email"],
+                "role": r["role"],
+                "is_banned": user_banned,
+                "ban_reason": r["ban_reason"] or "",
+                "game_name": r["game_name"],
+                "nickname": r["nickname"],
+                "consent_email": bool(r["consent_email"]),
+                "updated_at": r["updated_at"],
+                "is_valid": not user_banned,
+            })
+
+    valid_regs_count = sum(1 for item in reg_rows if item["is_valid"])
+
+    return {
+        "viewer_role": admin_user["role"],
+        "users_total": len(users_rows),
+        "users": users_rows,
+        "registrations_total": len(reg_rows),
+        "registrations_valid_total": valid_regs_count,
+        "registrations": reg_rows,
+    }
+
+
+# ==================== 修改/动作接口（统一 POST） ====================
 @app.post("/api/auth/send-code")
 async def send_code(payload: SendCodeRequest):
     email_norm = payload.email.strip().lower()
 
     async with aiosqlite.connect(DB_PATH) as db:
+        await configure_db(db)
         rem = await get_cooldown_remaining(db, email_norm, "register")
         if rem > 0:
             raise HTTPException(
@@ -662,10 +927,11 @@ async def forgot_password(payload: ForgotPasswordRequest):
         raise HTTPException(status_code=400, detail="请先在上方输入用户名或邮箱。")
 
     async with aiosqlite.connect(DB_PATH) as db:
+        await configure_db(db)
         db.row_factory = aiosqlite.Row
         cur = await db.execute(
             """
-            SELECT id, email FROM users
+            SELECT id, email, is_banned FROM users
             WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)
             """,
             (account_clean, account_clean)
@@ -673,6 +939,8 @@ async def forgot_password(payload: ForgotPasswordRequest):
         user_row = await cur.fetchone()
         if not user_row:
             raise HTTPException(status_code=404, detail="未找到该用户名或邮箱对应的账号。")
+        if bool(user_row["is_banned"]):
+            raise HTTPException(status_code=403, detail="该账户已被封禁，无法重置密码。")
 
         email_norm = user_row["email"].strip().lower()
         rem = await get_cooldown_remaining(db, email_norm, "reset")
@@ -717,10 +985,11 @@ async def reset_password(payload: ResetPasswordRequest):
     code_clean = payload.code.strip()
 
     async with aiosqlite.connect(DB_PATH) as db:
+        await configure_db(db)
         db.row_factory = aiosqlite.Row
         cur = await db.execute(
             """
-            SELECT id, email FROM users
+            SELECT id, email, is_banned FROM users
             WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)
             """,
             (account_clean, account_clean)
@@ -728,6 +997,8 @@ async def reset_password(payload: ResetPasswordRequest):
         user_row = await cur.fetchone()
         if not user_row:
             raise HTTPException(status_code=404, detail="账号不存在。")
+        if bool(user_row["is_banned"]):
+            raise HTTPException(status_code=403, detail="该账户已被封禁，无法重置密码。")
 
         email_norm = user_row["email"].strip().lower()
         cur = await db.execute(
@@ -769,6 +1040,7 @@ async def register(payload: RegisterRequest, response: Response):
     code_clean = payload.code.strip()
 
     async with aiosqlite.connect(DB_PATH) as db:
+        await configure_db(db)
         db.row_factory = aiosqlite.Row
 
         cur = await db.execute(
@@ -806,8 +1078,8 @@ async def register(payload: RegisterRequest, response: Response):
         try:
             cur = await db.execute(
                 """
-                INSERT INTO users (username, email, password_hash, role, created_at)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO users (username, email, password_hash, role, is_banned, ban_reason, banned_at, created_at)
+                VALUES (?, ?, ?, ?, 0, '', NULL, ?)
                 """,
                 (username_clean, email_norm, pw_hash, assigned_role, now)
             )
@@ -824,6 +1096,7 @@ async def register(payload: RegisterRequest, response: Response):
         max_age=SESSION_MAX_AGE,
         httponly=True,
         samesite="lax",
+        secure=COOKIE_SECURE,
         path="/"
     )
     return {
@@ -837,10 +1110,11 @@ async def login(payload: LoginRequest, response: Response):
     account_clean = payload.account.strip()
 
     async with aiosqlite.connect(DB_PATH) as db:
+        await configure_db(db)
         db.row_factory = aiosqlite.Row
         cur = await db.execute(
             """
-            SELECT id, username, email, password_hash, role
+            SELECT id, username, email, password_hash, role, is_banned, ban_reason
             FROM users
             WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)
             """,
@@ -851,6 +1125,10 @@ async def login(payload: LoginRequest, response: Response):
     if not row or not verify_password(payload.password, row["password_hash"]):
         raise HTTPException(status_code=401, detail="用户名/邮箱或密码错误。")
 
+    if bool(row["is_banned"]):
+        reason = row["ban_reason"] or "未说明原因"
+        raise HTTPException(status_code=403, detail=f"该账户已被封禁（原因：{reason}），无法登录。")
+
     token = serializer.dumps({"uid": row["id"]})
     response.set_cookie(
         key=COOKIE_NAME,
@@ -858,6 +1136,7 @@ async def login(payload: LoginRequest, response: Response):
         max_age=SESSION_MAX_AGE,
         httponly=True,
         samesite="lax",
+        secure=COOKIE_SECURE,
         path="/"
     )
     return {
@@ -868,13 +1147,8 @@ async def login(payload: LoginRequest, response: Response):
 
 @app.post("/api/auth/logout")
 async def logout(response: Response):
-    response.delete_cookie(key=COOKIE_NAME, path="/")
+    response.delete_cookie(key=COOKIE_NAME, path="/", samesite="lax", secure=COOKIE_SECURE)
     return {"message": "已退出登录。"}
-
-
-@app.get("/api/mods")
-async def get_mods(user: dict = Depends(require_user)):
-    return {"mods": MODS_DATA}
 
 
 @app.post("/api/registrations")
@@ -895,6 +1169,7 @@ async def submit_registration(
 
     now = utc_now_iso()
     async with aiosqlite.connect(DB_PATH) as db:
+        await configure_db(db)
         await db.execute(
             """
             INSERT INTO registrations (user_id, mc_username, display_name, consent_email, updated_at)
@@ -918,58 +1193,8 @@ async def submit_registration(
             "email": user["email"],
             "consent_email": True,
             "updated_at": now,
+            "is_valid": True,
         }
-    }
-
-
-@app.get("/api/admin/overview")
-async def admin_overview(admin_user: dict = Depends(require_admin)):
-    async with aiosqlite.connect(DB_PATH) as db:
-        db.row_factory = aiosqlite.Row
-
-        cur_users = await db.execute(
-            "SELECT id, username, email, role, created_at FROM users ORDER BY id ASC"
-        )
-        users_rows = [dict(r) for r in await cur_users.fetchall()]
-
-        cur_regs = await db.execute(
-            """
-            SELECT
-                r.id,
-                r.user_id,
-                u.username AS name,
-                u.email AS email,
-                u.role AS role,
-                r.mc_username AS game_name,
-                r.display_name AS nickname,
-                r.consent_email,
-                r.updated_at
-            FROM registrations r
-            JOIN users u ON u.id = r.user_id
-            ORDER BY r.updated_at DESC
-            """
-        )
-        reg_rows = [
-            {
-                "id": r["id"],
-                "user_id": r["user_id"],
-                "name": r["name"],
-                "email": r["email"],
-                "role": r["role"],
-                "game_name": r["game_name"],
-                "nickname": r["nickname"],
-                "consent_email": bool(r["consent_email"]),
-                "updated_at": r["updated_at"],
-            }
-            for r in await cur_regs.fetchall()
-        ]
-
-    return {
-        "viewer_role": admin_user["role"],
-        "users_total": len(users_rows),
-        "users": users_rows,
-        "registrations_total": len(reg_rows),
-        "registrations": reg_rows,
     }
 
 
@@ -982,6 +1207,7 @@ async def set_user_role(
         raise HTTPException(status_code=400, detail="不能修改超级管理员自身的角色。")
 
     async with aiosqlite.connect(DB_PATH) as db:
+        await configure_db(db)
         db.row_factory = aiosqlite.Row
         cur = await db.execute(
             "SELECT id, username, role FROM users WHERE id = ?",
@@ -1002,11 +1228,158 @@ async def set_user_role(
     return {"message": f"已将 {target['username']} 的角色更新为 {payload.role}。"}
 
 
-@app.get("/", response_class=HTMLResponse)
-async def index_page():
-    html_path = os.path.join(BASE_DIR, "static", "index.html")
-    with open(html_path, "r", encoding="utf-8") as f:
-        return HTMLResponse(content=f.read())
+@app.post("/api/admin/ban-user")
+async def ban_user(
+    payload: BanUserRequest,
+    admin_user: dict = Depends(require_admin)
+):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await configure_db(db)
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            "SELECT id, username, role, is_banned FROM users WHERE id = ?",
+            (payload.target_user_id,)
+        )
+        target = await cur.fetchone()
+        if not target:
+            raise HTTPException(status_code=404, detail="目标用户不存在。")
+
+        allowed, err_msg = can_actor_manage_target(admin_user, dict(target))
+        if not allowed:
+            raise HTTPException(status_code=403, detail=err_msg)
+
+        reason_clean = payload.reason.strip()
+        banned_at_iso = utc_now_iso()
+        await db.execute(
+            """
+            UPDATE users
+            SET is_banned = 1, ban_reason = ?, banned_at = ?
+            WHERE id = ?
+            """,
+            (reason_clean, banned_at_iso, payload.target_user_id)
+        )
+        await db.commit()
+
+    return {
+        "message": f"已封禁账户 {target['username']}，其报名信息已标记为无效。"
+    }
+
+
+@app.post("/api/admin/unban-user")
+async def unban_user(
+    payload: UnbanUserRequest,
+    admin_user: dict = Depends(require_admin)
+):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await configure_db(db)
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            "SELECT id, username, role FROM users WHERE id = ?",
+            (payload.target_user_id,)
+        )
+        target = await cur.fetchone()
+        if not target:
+            raise HTTPException(status_code=404, detail="目标用户不存在。")
+
+        allowed, err_msg = can_actor_manage_target(admin_user, dict(target))
+        if not allowed:
+            raise HTTPException(status_code=403, detail=err_msg)
+
+        await db.execute(
+            """
+            UPDATE users
+            SET is_banned = 0, ban_reason = '', banned_at = NULL
+            WHERE id = ?
+            """,
+            (payload.target_user_id,)
+        )
+        await db.commit()
+
+    return {
+        "message": f"已解除账户 {target['username']} 的封禁。"
+    }
+
+
+@app.post("/api/admin/update-registration")
+async def admin_update_registration(
+    payload: AdminUpdateRegistrationRequest,
+    admin_user: dict = Depends(require_admin)
+):
+    mc_username = payload.mc_username.strip()
+    display_name = payload.display_name.strip()
+    if not mc_username or not display_name:
+        raise HTTPException(status_code=400, detail="Minecraft 用户名和昵称/真名不能为空。")
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        await configure_db(db)
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            "SELECT id, username, role, is_banned FROM users WHERE id = ?",
+            (payload.target_user_id,)
+        )
+        target = await cur.fetchone()
+        if not target:
+            raise HTTPException(status_code=404, detail="目标用户不存在。")
+
+        # 规则：任何 admin 可修改任何用户的报名信息（admin 除外，只有 super_admin 可改任何人的报名信息）
+        if admin_user["role"] != "super_admin":
+            if target["id"] == admin_user["id"]:
+                raise HTTPException(status_code=403, detail="请通过个人报名入口修改自己的报名信息。")
+            if target["role"] in ("admin", "super_admin"):
+                raise HTTPException(
+                    status_code=403,
+                    detail="普通管理员不能修改其他 admin 或 super_admin 的报名信息，仅 super_admin 可修改任何人的报名信息。"
+                )
+
+        now = utc_now_iso()
+        consent_int = 1 if payload.consent_email else 0
+        await db.execute(
+            """
+            INSERT INTO registrations (user_id, mc_username, display_name, consent_email, updated_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(user_id) DO UPDATE SET
+                mc_username = excluded.mc_username,
+                display_name = excluded.display_name,
+                consent_email = excluded.consent_email,
+                updated_at = excluded.updated_at
+            """,
+            (payload.target_user_id, mc_username, display_name, consent_int, now)
+        )
+        await db.commit()
+
+    return {
+        "message": f"已更新 {target['username']} 的报名信息。"
+        + ("（提示：该账户当前处于封禁状态，报名信息仍为无效）" if bool(target["is_banned"]) else "")
+    }
+
+
+@app.post("/api/admin/delete-user")
+async def delete_user(
+    payload: DeleteUserRequest,
+    admin_user: dict = Depends(require_admin)
+):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await configure_db(db)
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            "SELECT id, username, role FROM users WHERE id = ?",
+            (payload.target_user_id,)
+        )
+        target = await cur.fetchone()
+        if not target:
+            raise HTTPException(status_code=404, detail="目标用户不存在。")
+
+        allowed, err_msg = can_actor_manage_target(admin_user, dict(target))
+        if not allowed:
+            raise HTTPException(status_code=403, detail=err_msg)
+
+        await db.execute("DELETE FROM registrations WHERE user_id = ?", (payload.target_user_id,))
+        await db.execute("DELETE FROM users WHERE id = ?", (payload.target_user_id,))
+        await db.commit()
+
+    return {
+        "message": f"已永久删除账户 {target['username']} 及其关联报名数据。"
+    }
 
 
 if os.path.isdir(PICS_DIR):

@@ -1,4 +1,5 @@
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import datetime, timezone
 import os
 import re
 import sqlite3
@@ -23,6 +24,16 @@ LOG_PATH = os.getenv(
 )
 DB_PATH = os.getenv("DB_PATH", os.path.join(SERVER_DIR, "server_portal.db"))
 
+# ==================== 数据库表与字段配置（按实际库结构调整） ====================
+REGISTRATIONS_TABLE = os.getenv("REGISTRATIONS_TABLE", "registrations")
+REG_USERNAME_COL = os.getenv("REG_USERNAME_COL", "mc_username")
+
+BANS_TABLE = os.getenv("BANS_TABLE", "bans")
+BAN_USERNAME_COL = os.getenv("BAN_USERNAME_COL", "mc_username")
+BAN_REASON_COL = os.getenv("BAN_REASON_COL", "reason")
+BAN_ACTIVE_COL = os.getenv("BAN_ACTIVE_COL", "is_banned")
+BAN_UNTIL_COL = os.getenv("BAN_UNTIL_COL", "banned_until")
+
 # ==================== RCON 与业务配置 ====================
 RCON_HOST = os.getenv("RCON_HOST", "127.0.0.1")
 RCON_PORT = int(os.getenv("RCON_PORT", "25575"))
@@ -30,6 +41,7 @@ RCON_PASSWORD = os.getenv("RCON_PASSWORD", "")
 
 # 服务端会把 JSON 原样当文本显示，默认使用纯文本
 KICK_MESSAGE = os.getenv("KICK_MESSAGE", "请在官网上注册")
+BAN_KICK_MESSAGE = os.getenv("BAN_KICK_MESSAGE", "你已被封禁")
 
 POLL_INTERVAL = float(os.getenv("POLL_INTERVAL", "0.5"))
 LIST_INTERVAL_SECONDS = float(os.getenv("LIST_INTERVAL_SECONDS", "30.0"))
@@ -50,6 +62,14 @@ JOIN_PATTERN = re.compile(
     r"\[[^\]]+/INFO\]:\s+([A-Za-z0-9_]{1,16})\s+(?:joined the game|加入了游戏|进入了游戏)\s*$"
 )
 MC_USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{1,16}$")
+_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+@dataclass(frozen=True)
+class PlayerAccessDecision:
+  allowed: bool
+  kick_category: str = ""  # "BANNED" | "UNREGISTERED"
+  reason: str = ""
 
 
 def now_str() -> str:
@@ -59,6 +79,65 @@ def now_str() -> str:
 def sanitize_rcon_reason(reason: str) -> str:
   """清理换行符，避免把一条 RCON 指令拆成多条。"""
   return re.sub(r"[\r\n]+", " ", reason or "").strip()
+
+
+def _safe_ident(name: str, env_key: str) -> str:
+  val = (name or "").strip()
+  if not _IDENT_RE.match(val):
+    raise ValueError(f"非法 SQL 标识符 {env_key}={name!r}")
+  return val
+
+
+def _parse_ban_until_ts(raw_val) -> float | None:
+  """解析封禁到期时间；返回 None 表示无到期时间或无法解析。"""
+  if raw_val is None or raw_val == "":
+    return None
+  if isinstance(raw_val, (int, float)):
+    return float(raw_val)
+  s = str(raw_val).strip()
+  if not s:
+    return None
+  try:
+    return float(s)
+  except ValueError:
+    pass
+  try:
+    dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+    if dt.tzinfo is None:
+      dt = dt.replace(tzinfo=timezone.utc)
+    return dt.timestamp()
+  except ValueError:
+    return None
+
+
+def _is_ban_record_active(row_dict: dict, now_ts: float) -> tuple[bool, str]:
+  """判断单条封禁记录当前是否生效，并返回踢出理由。"""
+  db_reason = ""
+  if BAN_REASON_COL:
+    raw_reason = row_dict.get(BAN_REASON_COL)
+    if raw_reason is not None and str(raw_reason).strip():
+      db_reason = str(raw_reason).strip()
+
+  if BAN_ACTIVE_COL and BAN_ACTIVE_COL in row_dict:
+    active_val = row_dict.get(BAN_ACTIVE_COL)
+    if isinstance(active_val, bool):
+      if not active_val:
+        return False, ""
+    elif isinstance(active_val, (int, float)):
+      if int(active_val) == 0:
+        return False, ""
+    elif active_val is not None:
+      norm = str(active_val).strip().lower()
+      if norm in ("0", "false", "no", "off", "unbanned", "inactive", "expired"):
+        return False, ""
+
+  if BAN_UNTIL_COL and BAN_UNTIL_COL in row_dict:
+    until_ts = _parse_ban_until_ts(row_dict.get(BAN_UNTIL_COL))
+    if until_ts is not None and until_ts <= now_ts:
+      return False, ""
+
+  reason = db_reason or BAN_KICK_MESSAGE or "你已被封禁"
+  return True, reason
 
 
 def print_missing_log_tips(log_path: str, exc: OSError) -> None:
@@ -145,34 +224,87 @@ class PersistentRconClient:
         print(f"[{now_str()}] [RCON] 长连接已关闭。")
 
 
-def is_player_registered(db_path: str, raw_player_name: str) -> bool:
-  """查询 registrations 表是否存在该玩家（大小写不敏感）。"""
+def evaluate_player_access(
+    db_path: str, raw_player_name: str
+) -> PlayerAccessDecision:
+  """综合判断玩家是否已封禁或已登记；封禁优先拦截。"""
   target = raw_player_name.strip().lower()
   if not target:
-    return False
+    return PlayerAccessDecision(
+        allowed=False,
+        kick_category="UNREGISTERED",
+        reason=KICK_MESSAGE,
+    )
   if target in EXEMPT_PLAYERS:
-    return True
+    return PlayerAccessDecision(allowed=True)
 
   if not os.path.isfile(db_path):
     raise FileNotFoundError(f"找不到数据库文件: {db_path}")
 
+  reg_table = _safe_ident(REGISTRATIONS_TABLE, "REGISTRATIONS_TABLE")
+  reg_user_col = _safe_ident(REG_USERNAME_COL, "REG_USERNAME_COL")
+  ban_table = _safe_ident(BANS_TABLE, "BANS_TABLE")
+  ban_user_col = _safe_ident(BAN_USERNAME_COL, "BAN_USERNAME_COL")
+
   norm_db = os.path.abspath(db_path).replace("\\", "/")
   uri = f"file:{norm_db}?mode=ro"
   conn = sqlite3.connect(uri, uri=True, timeout=5.0)
+  conn.row_factory = sqlite3.Row
   try:
     conn.execute("PRAGMA busy_timeout = 3000;")
-    cur = conn.execute(
-        """
+    now_ts = time.time()
+
+    # 1. 先检查是否处于封禁状态
+    try:
+      ban_cur = conn.execute(
+          f"""
+                SELECT *
+                FROM {ban_table}
+                WHERE LOWER(TRIM({ban_user_col})) = ?
+                """,
+          (target,),
+      )
+      for row in ban_cur.fetchall():
+        active, ban_reason = _is_ban_record_active(dict(row), now_ts)
+        if active:
+          return PlayerAccessDecision(
+              allowed=False,
+              kick_category="BANNED",
+              reason=ban_reason,
+          )
+    except sqlite3.OperationalError as exc:
+      if "no such table" in str(exc).lower():
+        print(
+            f"[{now_str()}] [WARN] 封禁表 '{ban_table}' 不存在，跳过封禁查库。"
+        )
+      else:
+        raise
+
+    # 2. 再检查是否已完成官网登记
+    reg_cur = conn.execute(
+        f"""
             SELECT 1
-            FROM registrations
-            WHERE LOWER(TRIM(mc_username)) = ?
+            FROM {reg_table}
+            WHERE LOWER(TRIM({reg_user_col})) = ?
             LIMIT 1
             """,
         (target,),
     )
-    return cur.fetchone() is not None
+    if reg_cur.fetchone() is not None:
+      return PlayerAccessDecision(allowed=True)
+
+    return PlayerAccessDecision(
+        allowed=False,
+        kick_category="UNREGISTERED",
+        reason=KICK_MESSAGE,
+    )
   finally:
     conn.close()
+
+
+def is_player_registered(db_path: str, raw_player_name: str) -> bool:
+  """兼容旧接口：返回玩家是否允许进服（未封禁且已登记/豁免）。"""
+  return evaluate_player_access(db_path, raw_player_name).allowed
 
 
 def parse_online_players_from_list_output(output: str) -> list[str]:
@@ -283,15 +415,17 @@ class WindowsRotatingLogWatcher:
 
 
 class EnforcementController:
-  """统一管理登记校验、冷却、长连 RCON 与踢出动作。"""
+  """统一管理封禁/登记校验、冷却、长连 RCON 与踢出动作。"""
 
   def __init__(self, db_path: str, rcon_client: PersistentRconClient) -> None:
     self.db_path = os.path.abspath(db_path)
     self.rcon = rcon_client
-    self._last_kick_at: dict[str, float] = {}
+    self._last_kick_at: dict[tuple[str, str], float] = {}
 
-  def _in_cooldown(self, lower_name: str, now: float) -> bool:
-    last_ts = self._last_kick_at.get(lower_name)
+  def _in_cooldown(
+      self, lower_name: str, kick_category: str, now: float
+  ) -> bool:
+    last_ts = self._last_kick_at.get((lower_name, kick_category))
     if last_ts is not None and (now - last_ts) < KICK_COOLDOWN_SECONDS:
       return True
     return False
@@ -320,24 +454,29 @@ class EnforcementController:
       return
 
     try:
-      registered = is_player_registered(self.db_path, raw_name)
+      decision = evaluate_player_access(self.db_path, raw_name)
     except Exception as exc:
       print(f"[{now_str()}] [WARN] [{source}] 查库失败（{raw_name}）: {exc}")
       return
 
-    if registered:
-      print(f"[{now_str()}] [{source}] 玩家 {raw_name} 已登记或豁免，放行。")
+    if decision.allowed:
+      print(
+          f"[{now_str()}] [{source}] 玩家 {raw_name} 已登记且未封禁或已豁免，放行。"
+      )
       return
 
     now = time.monotonic()
-    if self._in_cooldown(lower_name, now):
+    if self._in_cooldown(lower_name, decision.kick_category, now):
       return
 
     try:
-      self.kick_player(raw_name, KICK_MESSAGE)
-      self._last_kick_at[lower_name] = now
+      self.kick_player(raw_name, decision.reason)
+      self._last_kick_at[(lower_name, decision.kick_category)] = now
     except Exception as exc:
-      print(f"[{now_str()}] [ERROR] [{source}] 踢出 {raw_name} 失败: {exc}")
+      print(
+          f"[{now_str()}] [ERROR] [{source}]"
+          f" 踢出({decision.kick_category}) {raw_name} 失败: {exc}"
+      )
 
   def audit_online_players(self) -> None:
     """复用长连执行 RCON list，检查当前在线玩家。"""
@@ -363,6 +502,7 @@ def run_forever() -> None:
   print(f"[START] SERVER_DIR = {os.path.abspath(SERVER_DIR)}")
   print(f"[START] LOG_PATH   = {os.path.abspath(LOG_PATH)}")
   print(f"[START] DB_PATH    = {os.path.abspath(DB_PATH)}")
+  print(f"[START] TABLES     = reg:{REGISTRATIONS_TABLE}, ban:{BANS_TABLE}")
   print(
       f"[START] RCON       = {RCON_HOST}:{RCON_PORT}"
       f" (DRY_RUN={DRY_RUN}, KICK_ON_JOIN={ENABLE_KICK_ON_JOIN},"

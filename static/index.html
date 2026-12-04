@@ -3,890 +3,862 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>6D Server (6dSever) — 1.20.1 Fabric</title>
+  <title>6D Server - 主页</title>
   <style>
     :root {
       --bg: #0c1017;
-      --panel: #141b26;
-      --panel-2: #1b2433;
+      --card: #141b26;
+      --card-2: #1a2332;
       --text: #eef2f7;
-      --muted: #9aa8bd;
+      --muted: #94a3b8;
       --accent: #38bdf8;
       --accent-2: #22c55e;
       --warn: #f59e0b;
-      --danger: #f87171;
+      --danger: #ef4444;
       --border: rgba(255, 255, 255, 0.1);
-      --radius: 12px;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
-      background: var(--bg);
+      background: radial-gradient(circle at top, #152033 0%, var(--bg) 55%);
       color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
       line-height: 1.6;
     }
-    .container {
-      max-width: 1060px;
-      margin: 0 auto;
-      padding: 24px 18px 40px;
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(12px);
+      background: rgba(12, 16, 23, 0.85);
+      border-bottom: 1px solid var(--border);
     }
-    header {
+    .topbar-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 12px 20px;
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       justify-content: space-between;
-      align-items: center;
-      gap: 16px;
-      padding: 20px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      margin-bottom: 20px;
+      gap: 12px;
     }
-    .title h1 { margin: 0 0 6px; font-size: 1.5rem; }
-    .meta { color: var(--muted); font-size: 0.92rem; }
-    .addr-box {
-      display: inline-flex;
+    .brand {
+      display: flex;
       align-items: center;
-      gap: 8px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      padding: 8px 12px;
-      border-radius: 8px;
-      margin-top: 8px;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 18px;
     }
-    code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    .badge {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
       color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
     }
-    button, a.btn-dl {
+    .nav-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      text-decoration: none;
-      cursor: pointer;
-      border: 1px solid var(--border);
-      background: var(--panel-2);
-      color: var(--text);
-      padding: 8px 14px;
+      gap: 6px;
+      padding: 7px 12px;
       border-radius: 8px;
-      font-size: 0.9rem;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 13px;
+      cursor: pointer;
       transition: 0.15s ease;
     }
-    button:disabled { opacity: 0.6; cursor: not-allowed; }
-    button.sm, a.btn-dl.sm { padding: 5px 10px; font-size: 0.82rem; }
-    button:hover:not(:disabled), a.btn-dl:hover { border-color: var(--accent); }
-    button.primary { background: var(--accent); color: #07131d; border-color: transparent; font-weight: 600; }
-    button.success, a.btn-dl.success { background: var(--accent-2); color: #05180c; border-color: transparent; font-weight: 600; }
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 20px;
-      margin-bottom: 20px;
+    .btn:hover { border-color: rgba(255,255,255,0.28); transform: translateY(-1px); text-decoration: none; }
+    .btn-primary {
+      background: var(--accent);
+      color: #061018;
+      border-color: transparent;
+      font-weight: 600;
     }
-    .card h2 { margin: 0 0 12px; font-size: 1.18rem; }
-    .card h3 { margin: 16px 0 8px; font-size: 1rem; color: var(--accent); }
-    .pics-grid {
+    .btn-success {
+      background: rgba(34, 197, 94, 0.16);
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.38);
+      font-weight: 600;
+    }
+    .btn-warn {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.38);
+    }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+    .hero {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(34, 197, 94, 0.08));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+    .hero-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+    }
+    .hero h1 { margin: 0 0 8px; font-size: 28px; }
+    .muted { color: var(--muted); font-size: 14px; }
+    .meta-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
       gap: 12px;
+      margin-top: 18px;
     }
-    .pics-grid img {
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      object-fit: cover;
-      border-radius: 8px;
+    .meta-item {
+      background: rgba(12, 16, 23, 0.65);
       border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .meta-label { font-size: 12px; color: var(--muted); }
+    .meta-val { font-size: 15px; font-weight: 600; margin-top: 2px; word-break: break-all; }
+
+    .section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 22px;
+    }
+    .section h2 {
+      margin: 0 0 14px;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .gallery-card {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .gallery-card img {
+      width: 100%;
+      height: 180px;
+      object-fit: cover;
       display: block;
     }
+
     .admins-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
     }
-    .admin-box {
-      padding: 14px;
+    .admin-card {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .admin-name { font-size: 17px; font-weight: 700; margin-bottom: 8px; color: var(--accent); }
+    .admin-bio { white-space: pre-line; font-size: 14px; color: var(--text); }
+
+    .notice {
+      padding: 12px 14px;
       border-radius: 10px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
+      margin-bottom: 14px;
+      font-size: 14px;
+      display: none;
     }
-    .admin-box strong { display: block; margin-bottom: 6px; color: var(--accent); font-size: 1.02rem; }
-    .admin-bio { white-space: pre-line; font-size: 0.92rem; color: var(--text); }
-    .badge {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      color: var(--accent);
-      margin-left: 6px;
+    .notice.show { display: block; }
+    .notice.ok { background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(34, 197, 94, 0.35); color: #86efac; }
+    .notice.err { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; }
+    .notice.warn { background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.35); color: #fcd34d; }
+
+    /* 模态框 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
     }
-    .badge.super { color: var(--warn); border-color: rgba(245, 158, 11, 0.4); }
-    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
-    .tab.active { background: var(--accent); color: #07131d; border-color: transparent; font-weight: 600; }
-    .field { margin-bottom: 12px; }
-    .field label { display: block; margin-bottom: 4px; font-size: 0.9rem; color: var(--muted); }
-    .field input[type="text"],
-    .field input[type="password"],
-    .field input[type="email"] {
+    .modal-backdrop.show { display: flex; }
+    .modal {
       width: 100%;
-      padding: 9px 12px;
+      max-width: 480px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .modal-head h3 { margin: 0; font-size: 18px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    .field input[type="text"] {
+      width: 100%;
+      padding: 10px 12px;
       border-radius: 8px;
       border: 1px solid var(--border);
-      background: var(--panel-2);
+      background: var(--bg);
       color: var(--text);
-      font-size: 0.95rem;
+      font-size: 14px;
     }
-    .row { display: flex; gap: 8px; align-items: center; }
-    .row input { flex: 1; }
     .checkbox-row {
       display: flex;
       align-items: flex-start;
       gap: 8px;
-      margin: 14px 0;
-      font-size: 0.92rem;
+      font-size: 13px;
+      color: var(--text);
+      margin-bottom: 16px;
     }
-    .mod-item {
+    .modal-actions {
       display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 12px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      margin-bottom: 8px;
+      justify-content: flex-end;
+      gap: 10px;
     }
-    .mod-actions { display: flex; gap: 8px; align-items: center; }
-    .mod-desc { color: var(--muted); font-size: 0.86rem; width: 100%; }
-    .locked-box {
-      padding: 18px;
-      border-radius: 10px;
-      background: var(--panel-2);
-      border: 1px dashed rgba(255, 255, 255, 0.2);
-      color: var(--muted);
-    }
+
+    /* 后台管理表格 */
+    .table-wrap { overflow-x: auto; margin-top: 10px; }
     table {
       width: 100%;
       border-collapse: collapse;
-      margin-top: 8px;
-      font-size: 0.88rem;
+      font-size: 13px;
     }
     th, td {
       text-align: left;
-      padding: 8px 10px;
+      padding: 10px 8px;
       border-bottom: 1px solid var(--border);
+      white-space: nowrap;
     }
     th { color: var(--muted); font-weight: 600; }
-    .table-wrap { overflow-x: auto; }
-    .msg { margin-top: 10px; font-size: 0.9rem; }
-    .msg.ok { color: var(--accent-2); }
-    .msg.err { color: var(--danger); }
-    .reset-panel {
-      margin-top: 16px;
-      padding-top: 16px;
-      border-top: 1px solid var(--border);
+    .pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: rgba(148, 163, 184, 0.16);
+      display: inline-block;
     }
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.65);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 50;
+    .pill.admin, .pill.super_admin {
+      background: rgba(56, 189, 248, 0.18);
+      color: var(--accent);
     }
-    .modal-backdrop.open { display: flex; }
-    .modal {
-      width: 100%;
-      max-width: 460px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 20px;
+    .pill.ok {
+      background: rgba(34, 197, 94, 0.16);
+      color: #86efac;
     }
-    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    .modal-head h3 { margin: 0; }
-    footer {
-      margin-top: 28px;
-      padding: 18px 20px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      color: var(--muted);
-      font-size: 0.88rem;
-      text-align: center;
+    .pill.bad {
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
     }
-    footer p { margin: 4px 0; }
-    footer a { color: var(--accent); text-decoration: none; }
-    footer a:hover { text-decoration: underline; }
+    .action-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <div class="title">
-        <h1>6D Server (6dSever)</h1>
-        <div class="meta">版本：1.20.1 · 加载器：Fabric · 正版验证：False</div>
-        <div class="addr-box">
-          <span>服务器地址：</span>
-          <code>MC.JasonYang.xyz</code>
-          <button type="button" onclick="copyText('MC.JasonYang.xyz')">复制地址</button>
-        </div>
-        <div class="meta" style="margin-top: 6px;">提示：域名不区分大小写，直接输入 MC.JasonYang.xyz 即可连接。</div>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span id="site-title">6D Server (6dSever)</span>
+        <span class="badge" id="server-version-badge">1.20.1 Fabric</span>
       </div>
-    </header>
-
-    <!-- 主图画廊（无论是否登录均保留，无文字介绍） -->
-    <section class="card" id="picsCard">
-      <div class="pics-grid" id="picsGrid"></div>
-    </section>
-
-    <!-- 未登录 -->
-    <section class="card" id="authCard">
-      <div class="tabs">
-        <button type="button" class="tab active" id="tabLogin" onclick="switchAuthTab('login')">登录</button>
-        <button type="button" class="tab" id="tabRegister" onclick="switchAuthTab('register')">注册（邮箱验证）</button>
+      <div class="nav-actions" id="nav-actions">
+        <span class="muted" id="user-status-text">加载中...</span>
       </div>
+    </div>
+  </header>
 
-      <form id="loginForm" onsubmit="handleLogin(event)">
-        <div class="field">
-          <label for="loginAccount">用户名或邮箱</label>
-          <input id="loginAccount" type="text" required placeholder="输入你的用户名或注册邮箱" />
-        </div>
-        <div class="field">
-          <label for="loginPassword">密码</label>
-          <input id="loginPassword" type="password" placeholder="输入密码（忘记密码可点击右侧按钮）" />
-        </div>
-        <div class="row">
-          <button type="submit" class="primary">登录</button>
-          <button type="button" id="forgotPwdBtn" onclick="handleForgotPassword()">忘记密码</button>
-        </div>
-      </form>
+  <main class="container">
+    <div id="global-notice" class="notice"></div>
 
-      <div id="resetPanel" class="reset-panel" style="display: none;">
-        <h3>重置密码</h3>
-        <form id="resetPwdForm" onsubmit="handleResetPassword(event)">
-          <div class="field">
-            <label for="resetCode">邮箱重置验证码</label>
-            <input id="resetCode" type="text" required placeholder="输入邮件中的 6 位重置验证码" />
-          </div>
-          <div class="field">
-            <label for="newPassword">新密码</label>
-            <input id="newPassword" type="password" required minlength="6" placeholder="至少 6 位新密码" />
-          </div>
-          <div class="field">
-            <label for="newPasswordConfirm">确认新密码</label>
-            <input id="newPasswordConfirm" type="password" required minlength="6" placeholder="再次输入新密码" />
-          </div>
-          <button type="submit" class="success">确认重置密码</button>
-        </form>
-      </div>
-
-      <form id="registerForm" style="display: none;" onsubmit="handleRegister(event)">
-        <div class="field">
-          <label for="regUsername">用户名</label>
-          <input id="regUsername" type="text" required placeholder="设置登录用户名（首位注册者自动成为超级管理员）" />
-        </div>
-        <div class="field">
-          <label for="regEmail">邮箱</label>
-          <div class="row">
-            <input id="regEmail" type="email" required placeholder="name@example.com" />
-            <button type="button" id="sendCodeBtn" onclick="handleSendCode()">发送验证码</button>
-          </div>
-        </div>
-        <div class="field">
-          <label for="regCode">邮箱验证码</label>
-          <input id="regCode" type="text" required placeholder="输入收到的 6 位验证码" />
-        </div>
-        <div class="field">
-          <label for="regPassword">密码</label>
-          <input id="regPassword" type="password" required minlength="6" placeholder="至少 6 位密码" />
-        </div>
-        <div class="field">
-          <label for="regPasswordConfirm">确认密码</label>
-          <input id="regPasswordConfirm" type="password" required minlength="6" placeholder="再次输入密码以确认" />
-        </div>
-        <button type="submit" class="primary">注册并登录</button>
-      </form>
-
-      <div id="authMsg" class="msg"></div>
-    </section>
-
-    <!-- 已登录 -->
-    <section class="card" id="loggedInCard" style="display: none;">
-      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
+    <section class="hero">
+      <div class="hero-top">
         <div>
-          <h2 style="margin-bottom: 4px;">
-            已登录：<span id="currentUserName"></span>
-            <span id="currentUserRoleBadge" class="badge"></span>
-          </h2>
-          <div class="meta" id="currentUserEmail"></div>
-          <div class="meta" id="myRegSummary" style="margin-top: 6px;"></div>
+          <h1 id="hero-name">6D Server (6dSever)</h1>
+          <div class="muted" id="hero-note">正在读取服务器信息...</div>
         </div>
-        <div class="row">
-          <button type="button" class="success" onclick="openRegModal()">报名</button>
-          <button type="button" onclick="handleLogout()">退出登录</button>
+        <div id="hero-cta-group" style="display:flex;flex-wrap:wrap;gap:10px;"></div>
+      </div>
+
+      <div class="meta-grid">
+        <div class="meta-item">
+          <div class="meta-label">服务器地址</div>
+          <div class="meta-val" id="meta-addr">-</div>
+        </div>
+        <div class="meta-item">
+          <div class="meta-label">游戏版本 / 模组端</div>
+          <div class="meta-val" id="meta-ver">-</div>
+        </div>
+        <div class="meta-item">
+          <div class="meta-label">正版验证模式</div>
+          <div class="meta-val" id="meta-online">-</div>
+        </div>
+        <div class="meta-item">
+          <div class="meta-label">我的报名状态</div>
+          <div class="meta-val" id="meta-reg">未登录</div>
         </div>
       </div>
     </section>
 
-    <!-- Mods 清单（仅登录后显示，支持点击下载） -->
-    <section class="card">
-      <h2>服务器 Mods 清单</h2>
-      <div id="modsLocked" class="locked-box">
-        请先完成<strong>登录</strong>或<strong>注册</strong>。登录后将显示本服“必须安装”与“可选安装”的完整 Mods 列表及下载按钮。
+    <section class="section">
+      <h2>服务器展示图</h2>
+      <div id="pics-gallery" class="gallery">
+        <div class="muted">正在加载图片...</div>
       </div>
-      <div id="modsContent" style="display: none;"></div>
     </section>
 
-    <!-- 管理员简介 -->
-    <section class="card">
-      <h2>管理员简介</h2>
-      <div class="admins-grid" id="adminsGrid"></div>
+    <section class="section">
+      <h2>服主与管理员介绍</h2>
+      <div id="admins-list" class="admins-grid">
+        <div class="muted">正在加载服主介绍...</div>
+      </div>
     </section>
 
-    <!-- 管理面板（仅 admin / super_admin 显示） -->
-    <section class="card" id="adminCard" style="display: none;">
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
-        <h2 style="margin: 0;">管理员控制台</h2>
-        <button type="button" class="sm" onclick="loadAdminOverview()">刷新数据</button>
+    <section class="section" id="admin-panel" style="display:none;">
+      <h2>管理面板</h2>
+      <div id="admin-summary" class="muted"></div>
+      <div class="muted" style="margin-top:4px;font-size:12px;">
+        权限说明：账户被封禁后其报名信息自动无效；任何 admin 可修改普通用户报名信息（admin 除外，仅 super_admin 可修改任何人的报名信息）；管理员可封禁/删除普通用户账户（super_admin 可管理 admin）。
       </div>
-      <div id="adminMsg" class="msg"></div>
 
-      <h3>全部报名信息</h3>
+      <h3 style="margin:16px 0 6px;font-size:16px;">报名信息列表</h3>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>名字（用户名）</th>
-              <th>游戏名（MC ID）</th>
-              <th>昵称 / 真名</th>
-              <th>联系邮箱</th>
-              <th>同意邮箱联系</th>
+              <th>账号</th>
+              <th>MC 用户名</th>
+              <th>昵称/真名</th>
+              <th>邮箱</th>
+              <th>角色</th>
+              <th>报名有效性</th>
               <th>更新时间</th>
+              <th>报名操作</th>
             </tr>
           </thead>
-          <tbody id="regTableBody"></tbody>
+          <tbody id="admin-regs-tbody"></tbody>
         </table>
       </div>
 
-      <h3>全部注册用户信息<span id="roleHint" class="meta"></span></h3>
+      <h3 style="margin:22px 0 6px;font-size:16px;">用户列表与账户管理</h3>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th>ID</th>
-              <th>名字（用户名）</th>
+              <th>用户名</th>
               <th>邮箱</th>
               <th>角色</th>
-              <th>注册时间</th>
-              <th>权限操作</th>
+              <th>账户状态</th>
+              <th>管理操作</th>
             </tr>
           </thead>
-          <tbody id="usersTableBody"></tbody>
+          <tbody id="admin-users-tbody"></tbody>
         </table>
       </div>
     </section>
+  </main>
 
-    <!-- 页脚 -->
-    <footer>
-      <p>版权所有(c) 2026 杨锦程</p>
-      <p>使用AGPL v3.0协议</p>
-      <p>使用Gemini AI辅助生成</p>
-      <p id="githubPageFooter">GITHUB_PAGES_URL</p>
-    </footer>
-  </div>
-
-  <!-- 报名弹窗 -->
-  <div class="modal-backdrop" id="regModal">
+  <!-- 个人报名 / 修改报名信息弹窗 -->
+  <div class="modal-backdrop" id="reg-modal">
     <div class="modal">
       <div class="modal-head">
-        <h3>服务器参与报名</h3>
-        <button type="button" onclick="closeRegModal()">关闭</button>
+        <h3 id="reg-modal-title">服务器报名</h3>
+        <button class="btn" type="button" id="close-reg-modal-btn">关闭</button>
       </div>
-      <form id="regForm" onsubmit="handleRegSubmit(event)">
+      <div id="reg-modal-notice" class="notice"></div>
+      <form id="reg-form">
         <div class="field">
-          <label for="mcUsernameInput">Minecraft 用户名</label>
-          <input id="mcUsernameInput" type="text" required placeholder="例如：Steve_MC" />
+          <label for="mc-username-input">Minecraft 游戏内用户名</label>
+          <input type="text" id="mc-username-input" maxlength="32" required placeholder="例如：Steve" />
         </div>
         <div class="field">
-          <label for="displayNameInput">本人昵称（或真名）</label>
-          <input id="displayNameInput" type="text" required placeholder="输入你的昵称或真名" />
+          <label for="display-name-input">本人昵称 / 真名</label>
+          <input type="text" id="display-name-input" maxlength="64" required placeholder="方便服主辨认与联系" />
         </div>
         <label class="checkbox-row">
-          <input id="consentEmailCheckbox" type="checkbox" required />
-          <span>本人同意提供邮箱做联系用途</span>
+          <input type="checkbox" id="consent-email-input" required />
+          <span>本人同意提供注册邮箱做服务器联系与通知用途</span>
         </label>
-        <button type="submit" class="success" style="width: 100%;">报名</button>
-        <div id="regMsg" class="msg"></div>
+        <div class="modal-actions">
+          <button class="btn" type="button" id="cancel-reg-btn">取消</button>
+          <button class="btn btn-primary" type="submit" id="submit-reg-btn">提交保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 管理员修改指定用户报名信息弹窗 -->
+  <div class="modal-backdrop" id="admin-edit-reg-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="admin-edit-reg-title">修改用户报名信息</h3>
+        <button class="btn" type="button" id="close-admin-reg-modal-btn">关闭</button>
+      </div>
+      <div id="admin-edit-reg-notice" class="notice"></div>
+      <form id="admin-edit-reg-form">
+        <input type="hidden" id="admin-reg-target-uid" />
+        <div class="field">
+          <label for="admin-reg-mc-input">Minecraft 游戏内用户名</label>
+          <input type="text" id="admin-reg-mc-input" maxlength="32" required />
+        </div>
+        <div class="field">
+          <label for="admin-reg-name-input">本人昵称 / 真名</label>
+          <input type="text" id="admin-reg-name-input" maxlength="64" required />
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="admin-reg-consent-input" />
+          <span>同意提供邮箱做联系用途</span>
+        </label>
+        <div class="modal-actions">
+          <button class="btn" type="button" id="cancel-admin-reg-btn">取消</button>
+          <button class="btn btn-primary" type="submit">保存报名信息</button>
+        </div>
       </form>
     </div>
   </div>
 
   <script>
-    let state = {
-      authenticated: false,
-      user: null,
-      pics: [],
-      mods: null,
-      my_registration: null,
-      admins_intro: [],
-      github_pages_url: "",
-      cooldown_seconds: 60,
-      cooldowns: { register_remaining: 0, reset_remaining: 0 }
-    };
+    let state = null;
+    let adminUsersCache = [];
+    let adminRegsCache = [];
 
-    const timers = { register: null, reset: null };
-    const remaining = { register: 0, reset: 0 };
-
-    function saveDraftKeys() {
-      const regEmail = document.getElementById("regEmail")?.value.trim() || "";
-      const resetAcc = document.getElementById("loginAccount")?.value.trim() || "";
-      if (regEmail) sessionStorage.setItem("sixd_reg_email", regEmail);
-      if (resetAcc) sessionStorage.setItem("sixd_reset_account", resetAcc);
+    function showNotice(el, msg, type = "ok") {
+      el.textContent = msg;
+      el.className = "notice show " + type;
     }
 
-    function applyCooldown(kind, seconds) {
-      remaining[kind] = Math.max(0, Number(seconds) || 0);
-      if (timers[kind]) {
-        clearInterval(timers[kind]);
-        timers[kind] = null;
-      }
-
-      const sendBtn = document.getElementById("sendCodeBtn");
-      const forgotBtn = document.getElementById("forgotPwdBtn");
-
-      const tick = () => {
-        if (kind === "register" && sendBtn) {
-          if (remaining.register > 0) {
-            sendBtn.disabled = true;
-            sendBtn.textContent = `已发送 (${remaining.register}s)`;
-            remaining.register -= 1;
-          } else {
-            sendBtn.disabled = false;
-            sendBtn.textContent = "发送验证码";
-            clearInterval(timers.register);
-            timers.register = null;
-          }
-        }
-        if (kind === "reset" && forgotBtn) {
-          if (remaining.reset > 0) {
-            forgotBtn.disabled = true;
-            forgotBtn.textContent = `已发送 (${remaining.reset}s)`;
-            remaining.reset -= 1;
-          } else {
-            forgotBtn.disabled = false;
-            forgotBtn.textContent = "忘记密码";
-            clearInterval(timers.reset);
-            timers.reset = null;
-          }
-        }
-      };
-
-      tick();
-      if (remaining[kind] > 0) {
-        timers[kind] = setInterval(tick, 1000);
-      }
+    function clearNotice(el) {
+      el.className = "notice";
+      el.textContent = "";
     }
 
-    function copyText(text) {
-      navigator.clipboard?.writeText(text);
+    async function apiGet(url) {
+      const res = await fetch(url, { method: "GET", credentials: "same-origin" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "请求失败");
+      return data;
     }
 
-    function setMsg(elId, text, isOk = false) {
-      const el = document.getElementById(elId);
-      el.textContent = text;
-      el.className = "msg " + (isOk ? "ok" : "err");
-    }
-
-    function switchAuthTab(tab) {
-      const isLogin = tab === "login";
-      document.getElementById("tabLogin").classList.toggle("active", isLogin);
-      document.getElementById("tabRegister").classList.toggle("active", !isLogin);
-      document.getElementById("loginForm").style.display = isLogin ? "block" : "none";
-      document.getElementById("registerForm").style.display = isLogin ? "none" : "block";
-      if (!isLogin) {
-        document.getElementById("resetPanel").style.display = "none";
-      }
-      document.getElementById("authMsg").textContent = "";
-    }
-
-    function renderPics(pics) {
-      const grid = document.getElementById("picsGrid");
-      const list = Array.isArray(pics) && pics.length ? pics : [];
-      if (!list.length) {
-        document.getElementById("picsCard").style.display = "none";
-        return;
-      }
-      document.getElementById("picsCard").style.display = "block";
-      grid.innerHTML = list.map(src => `<img src="${src}" alt="" loading="lazy" />`).join("");
-    }
-
-    function renderAdminsIntro(list) {
-      const grid = document.getElementById("adminsGrid");
-      const items = Array.isArray(list) ? list : [];
-      grid.innerHTML = items.map(a => `
-        <div class="admin-box">
-          <strong>${a.name}</strong>
-          <div class="admin-bio">${a.bio}</div>
-        </div>
-      `).join("");
-    }
-
-    function renderFooter(ghUrl) {
-      const el = document.getElementById("githubPageFooter");
-      if (ghUrl && ghUrl.trim()) {
-        const clean = ghUrl.trim();
-        el.innerHTML = `<a href="${clean}" target="_blank" rel="noopener noreferrer">${clean}</a>`;
-      } else {
-        el.textContent = "GITHUB_PAGES_URL";
-      }
-    }
-
-    function renderMods(mods) {
-      const container = document.getElementById("modsContent");
-      if (!mods) {
-        container.style.display = "none";
-        container.innerHTML = "";
-        return;
-      }
-
-      const renderGroup = (title, list) => `
-        <div>
-          <h3>${title}（${list.length}）</h3>
-          ${list.map(m => `
-            <div class="mod-item">
-              <div>
-                <strong>${m.name}</strong><br />
-                <code>${m.file}</code>
-              </div>
-              <div class="mod-actions">
-                <a class="btn-dl sm success" href="/api/mods/download/${encodeURIComponent(m.file)}" download="${m.file}">下载</a>
-                <button type="button" class="sm" onclick="copyText('${m.file}')">复制文件名</button>
-              </div>
-              <div class="mod-desc">${m.desc}</div>
-            </div>
-          `).join("")}
-        </div>
-      `;
-
-      container.innerHTML =
-        renderGroup("必须安装", mods.required || []) +
-        renderGroup("可选安装", mods.optional || []);
-      container.style.display = "block";
-    }
-
-    async function loadAdminOverview() {
-      const res = await fetch("/api/admin/overview", { credentials: "include" });
-      if (!res.ok) {
-        document.getElementById("adminCard").style.display = "none";
-        return;
-      }
-      const data = await res.json();
-      const isSuper = data.viewer_role === "super_admin";
-      document.getElementById("adminCard").style.display = "block";
-      document.getElementById("roleHint").textContent = isSuper
-        ? "（你是超级管理员，可设置/取消管理员）"
-        : "（当前为管理员视角，仅超级管理员可修改角色）";
-
-      document.getElementById("regTableBody").innerHTML = (data.registrations || []).map(r => `
-        <tr>
-          <td>${r.name}</td>
-          <td><code>${r.game_name}</code></td>
-          <td>${r.nickname}</td>
-          <td>${r.email}</td>
-          <td>${r.consent_email ? "已同意" : "未同意"}</td>
-          <td>${r.updated_at.slice(0, 19).replace("T", " ")}</td>
-        </tr>
-      `).join("") || `<tr><td colspan="6" class="meta">暂无报名记录</td></tr>`;
-
-      document.getElementById("usersTableBody").innerHTML = (data.users || []).map(u => {
-        let actionCell = `<span class="meta">-</span>`;
-        if (isSuper && u.role !== "super_admin") {
-          actionCell = u.role === "admin"
-            ? `<button type="button" class="sm" onclick="changeRole(${u.id}, 'user')">设为普通用户</button>`
-            : `<button type="button" class="sm primary" onclick="changeRole(${u.id}, 'admin')">设为管理员</button>`;
-        }
-        return `
-          <tr>
-            <td>${u.id}</td>
-            <td>${u.username}</td>
-            <td>${u.email}</td>
-            <td><code>${u.role}</code></td>
-            <td>${u.created_at.slice(0, 19).replace("T", " ")}</td>
-            <td>${actionCell}</td>
-          </tr>
-        `;
-      }).join("");
-    }
-
-    async function changeRole(targetUserId, role) {
-      const res = await fetch("/api/admin/set-role", {
+    async function apiPost(url, body = {}) {
+      const res = await fetch(url, {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ target_user_id: targetUserId, role })
+        body: JSON.stringify(body),
       });
-      const data = await res.json();
-      setMsg("adminMsg", data.message || data.detail, res.ok);
-      if (res.ok) await loadAdminOverview();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "提交失败");
+      return data;
     }
 
-    function renderUI() {
-      renderPics(state.pics);
-      renderAdminsIntro(state.admins_intro);
-      renderFooter(state.github_pages_url);
-
-      if (state.cooldowns) {
-        applyCooldown("register", state.cooldowns.register_remaining || 0);
-        applyCooldown("reset", state.cooldowns.reset_remaining || 0);
-        if ((state.cooldowns.reset_remaining || 0) > 0) {
-          document.getElementById("resetPanel").style.display = "block";
-        }
-      }
-
-      const authed = !!state.authenticated;
-      document.getElementById("authCard").style.display = authed ? "none" : "block";
-      document.getElementById("loggedInCard").style.display = authed ? "block" : "none";
-      document.getElementById("modsLocked").style.display = authed ? "none" : "block";
-
-      if (authed && state.user) {
-        document.getElementById("currentUserName").textContent = state.user.username;
-        document.getElementById("currentUserEmail").textContent = "联系邮箱：" + state.user.email;
-        const badge = document.getElementById("currentUserRoleBadge");
-        badge.textContent = state.user.role === "super_admin"
-          ? "超级管理员"
-          : (state.user.role === "admin" ? "管理员" : "普通用户");
-        badge.className = "badge" + (state.user.role === "super_admin" ? " super" : "");
-
-        const reg = state.my_registration;
-        document.getElementById("myRegSummary").textContent = reg
-          ? `已报名 — 游戏名：${reg.mc_username} ｜ 昵称/真名：${reg.display_name}`
-          : "尚未填写报名信息，点击右侧“报名”按钮填写。";
-
-        if (state.user.role === "admin" || state.user.role === "super_admin") {
-          loadAdminOverview();
-        } else {
-          document.getElementById("adminCard").style.display = "none";
-        }
-      } else {
-        document.getElementById("adminCard").style.display = "none";
-      }
-      renderMods(authed ? state.mods : null);
+    function canCurrentAdminManageTarget(targetRole, targetId) {
+      if (!state || !state.user) return false;
+      const myRole = state.user.role;
+      const myId = state.user.id;
+      if (targetId === myId || targetRole === "super_admin") return false;
+      if (myRole === "super_admin") return true;
+      if (myRole === "admin") return targetRole === "user";
+      return false;
     }
 
-    async function loadBootstrap() {
-      const savedRegEmail = sessionStorage.getItem("sixd_reg_email") || "";
-      const savedResetAcc = sessionStorage.getItem("sixd_reset_account") || "";
-      const regInput = document.getElementById("regEmail");
-      const resetInput = document.getElementById("loginAccount");
-      if (regInput && savedRegEmail && !regInput.value) regInput.value = savedRegEmail;
-      if (resetInput && savedResetAcc && !resetInput.value) resetInput.value = savedResetAcc;
-
-      const params = new URLSearchParams();
-      const qReg = regInput?.value.trim() || savedRegEmail;
-      const qReset = resetInput?.value.trim() || savedResetAcc;
-      if (qReg) params.set("reg_email", qReg);
-      if (qReset) params.set("reset_account", qReset);
-
-      const url = "/api/bootstrap" + (params.toString() ? "?" + params.toString() : "");
-      const res = await fetch(url, { credentials: "include" });
-      state = await res.json();
-      renderUI();
-    }
-
-    async function handleLogin(e) {
-      e.preventDefault();
-      saveDraftKeys();
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          account: document.getElementById("loginAccount").value.trim(),
-          password: document.getElementById("loginPassword").value
-        })
-      });
-      const data = await res.json();
-      if (!res.ok) return setMsg("authMsg", data.detail || "登录失败", false);
-      await loadBootstrap();
-    }
-
-    async function handleForgotPassword() {
-      const account = document.getElementById("loginAccount").value.trim();
-      if (!account) {
-        return setMsg("authMsg", "请先在上方填写用户名或邮箱，再点击“忘记密码”。", false);
+    function canCurrentAdminEditRegistration(targetRole, targetId) {
+      if (!state || !state.user) return false;
+      const myRole = state.user.role;
+      const myId = state.user.id;
+      if (myRole === "super_admin") return true;
+      if (myRole === "admin") {
+        return targetId !== myId && targetRole === "user";
       }
-      saveDraftKeys();
-
-      const btn = document.getElementById("forgotPwdBtn");
-      btn.disabled = true;
-      btn.textContent = "发送中...";
-      document.getElementById("authMsg").textContent = "";
-
-      try {
-        const res = await fetch("/api/auth/forgot-password", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ account })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          applyCooldown("reset", 0);
-          return setMsg("authMsg", data.detail || "发送失败", false);
-        }
-        applyCooldown("reset", data.cooldown_remaining || state.cooldown_seconds || 60);
-        document.getElementById("resetPanel").style.display = "block";
-        setMsg("authMsg", data.message, true);
-      } catch (err) {
-        applyCooldown("reset", 0);
-        setMsg("authMsg", "网络异常，发送失败", false);
-      }
-    }
-
-    async function handleResetPassword(e) {
-      e.preventDefault();
-      const account = document.getElementById("loginAccount").value.trim();
-      const code = document.getElementById("resetCode").value.trim();
-      const newPassword = document.getElementById("newPassword").value;
-      const newPasswordConfirm = document.getElementById("newPasswordConfirm").value;
-
-      if (!account) {
-        return setMsg("authMsg", "请先填写用户名或邮箱。", false);
-      }
-      if (newPassword !== newPasswordConfirm) {
-        return setMsg("authMsg", "两次输入的新密码不一致，请重新确认。", false);
-      }
-
-      const res = await fetch("/api/auth/reset-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          account,
-          code,
-          new_password: newPassword,
-          new_password_confirm: newPasswordConfirm
-        })
-      });
-      const data = await res.json();
-      if (!res.ok) return setMsg("authMsg", data.detail || "重置失败", false);
-      document.getElementById("resetPanel").style.display = "none";
-      document.getElementById("resetPwdForm").reset();
-      document.getElementById("loginPassword").value = "";
-      setMsg("authMsg", data.message, true);
-    }
-
-    async function handleSendCode() {
-      const email = document.getElementById("regEmail").value.trim();
-      if (!email) return setMsg("authMsg", "请先填写邮箱地址", false);
-      saveDraftKeys();
-
-      const btn = document.getElementById("sendCodeBtn");
-      btn.disabled = true;
-      btn.textContent = "发送中...";
-      document.getElementById("authMsg").textContent = "";
-
-      try {
-        const res = await fetch("/api/auth/send-code", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          applyCooldown("register", 0);
-          return setMsg("authMsg", data.detail || "发送失败", false);
-        }
-        applyCooldown("register", data.cooldown_remaining || state.cooldown_seconds || 60);
-        setMsg("authMsg", "已发送", true);
-      } catch (err) {
-        applyCooldown("register", 0);
-        setMsg("authMsg", "网络异常，发送失败", false);
-      }
-    }
-
-    async function handleRegister(e) {
-      e.preventDefault();
-      saveDraftKeys();
-      const password = document.getElementById("regPassword").value;
-      const passwordConfirm = document.getElementById("regPasswordConfirm").value;
-      if (password !== passwordConfirm) {
-        return setMsg("authMsg", "两次输入的密码不一致，请重新确认。", false);
-      }
-
-      const res = await fetch("/api/auth/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          username: document.getElementById("regUsername").value.trim(),
-          email: document.getElementById("regEmail").value.trim(),
-          code: document.getElementById("regCode").value.trim(),
-          password,
-          password_confirm: passwordConfirm
-        })
-      });
-      const data = await res.json();
-      if (!res.ok) return setMsg("authMsg", data.detail || "注册失败", false);
-      await loadBootstrap();
-    }
-
-    async function handleLogout() {
-      await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
-      await loadBootstrap();
+      return false;
     }
 
     function openRegModal() {
+      if (!state || !state.authenticated) {
+        window.location.href = "/login";
+        return;
+      }
+      clearNotice(document.getElementById("reg-modal-notice"));
       const reg = state.my_registration;
-      document.getElementById("mcUsernameInput").value = reg ? reg.mc_username : "";
-      document.getElementById("displayNameInput").value = reg ? reg.display_name : "";
-      document.getElementById("consentEmailCheckbox").checked = reg ? !!reg.consent_email : false;
-      document.getElementById("regMsg").textContent = "";
-      document.getElementById("regModal").classList.add("open");
+      document.getElementById("reg-modal-title").textContent = reg ? "修改报名信息" : "服务器报名";
+      document.getElementById("mc-username-input").value = reg ? reg.mc_username : "";
+      document.getElementById("display-name-input").value = reg ? reg.display_name : "";
+      document.getElementById("consent-email-input").checked = reg ? Boolean(reg.consent_email) : true;
+      document.getElementById("reg-modal").classList.add("show");
     }
 
     function closeRegModal() {
-      document.getElementById("regModal").classList.remove("open");
+      document.getElementById("reg-modal").classList.remove("show");
     }
 
-    async function handleRegSubmit(e) {
-      e.preventDefault();
-      const consent = document.getElementById("consentEmailCheckbox").checked;
-      if (!consent) {
-        return setMsg("regMsg", "请先勾选“本人同意提供邮箱做联系用途”", false);
+    function openAdminEditRegModal(targetUserId) {
+      const u = adminUsersCache.find(x => x.id === targetUserId);
+      const r = adminRegsCache.find(x => x.user_id === targetUserId);
+      clearNotice(document.getElementById("admin-edit-reg-notice"));
+      document.getElementById("admin-reg-target-uid").value = String(targetUserId);
+      document.getElementById("admin-edit-reg-title").textContent =
+        `修改报名信息（${u ? u.username : "用户 #" + targetUserId}）`;
+      document.getElementById("admin-reg-mc-input").value = r ? r.game_name : "";
+      document.getElementById("admin-reg-name-input").value = r ? r.nickname : "";
+      document.getElementById("admin-reg-consent-input").checked = r ? Boolean(r.consent_email) : true;
+      document.getElementById("admin-edit-reg-modal").classList.add("show");
+    }
+
+    function closeAdminEditRegModal() {
+      document.getElementById("admin-edit-reg-modal").classList.remove("show");
+    }
+
+    async function handleLogout() {
+      try {
+        await apiPost("/api/auth/logout");
+        window.location.reload();
+      } catch (err) {
+        showNotice(document.getElementById("global-notice"), err.message, "err");
       }
-      const res = await fetch("/api/registrations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          mc_username: document.getElementById("mcUsernameInput").value.trim(),
-          display_name: document.getElementById("displayNameInput").value.trim(),
-          consent_email: consent
-        })
-      });
-      const data = await res.json();
-      if (!res.ok) return setMsg("regMsg", data.detail || "提交失败", false);
-      setMsg("regMsg", data.message, true);
-      await loadBootstrap();
-      setTimeout(closeRegModal, 600);
     }
 
-    document.getElementById("regEmail")?.addEventListener("change", () => {
-      saveDraftKeys();
-      loadBootstrap();
-    });
-    document.getElementById("loginAccount")?.addEventListener("change", () => {
-      saveDraftKeys();
-      loadBootstrap();
+    async function handleSetRole(targetUserId, newRole) {
+      try {
+        const res = await apiPost("/api/admin/set-role", {
+          target_user_id: targetUserId,
+          role: newRole,
+        });
+        showNotice(document.getElementById("global-notice"), res.message, "ok");
+        await loadAdminOverview();
+      } catch (err) {
+        showNotice(document.getElementById("global-notice"), err.message, "err");
+      }
+    }
+
+    async function handleBanUser(targetUserId, username) {
+      const reason = window.prompt(`请输入封禁 ${username} 的原因（可留空）：`, "");
+      if (reason === null) return;
+      try {
+        const res = await apiPost("/api/admin/ban-user", {
+          target_user_id: targetUserId,
+          reason,
+        });
+        showNotice(document.getElementById("global-notice"), res.message, "warn");
+        await loadAdminOverview();
+      } catch (err) {
+        showNotice(document.getElementById("global-notice"), err.message, "err");
+      }
+    }
+
+    async function handleUnbanUser(targetUserId, username) {
+      if (!window.confirm(`确定要解除账户 ${username} 的封禁吗？`)) return;
+      try {
+        const res = await apiPost("/api/admin/unban-user", {
+          target_user_id: targetUserId,
+        });
+        showNotice(document.getElementById("global-notice"), res.message, "ok");
+        await loadAdminOverview();
+      } catch (err) {
+        showNotice(document.getElementById("global-notice"), err.message, "err");
+      }
+    }
+
+    async function handleDeleteUser(targetUserId, username) {
+      if (!window.confirm(`危险操作：确定要永久删除账户 ${username} 及其报名记录吗？此操作不可恢复！`)) return;
+      try {
+        const res = await apiPost("/api/admin/delete-user", {
+          target_user_id: targetUserId,
+        });
+        showNotice(document.getElementById("global-notice"), res.message, "warn");
+        await loadAdminOverview();
+      } catch (err) {
+        showNotice(document.getElementById("global-notice"), err.message, "err");
+      }
+    }
+
+    async function loadAdminOverview() {
+      if (!state || !state.user || state.user.is_banned || !["admin", "super_admin"].includes(state.user.role)) {
+        document.getElementById("admin-panel").style.display = "none";
+        return;
+      }
+      const panel = document.getElementById("admin-panel");
+      panel.style.display = "block";
+
+      try {
+        const data = await apiGet("/api/admin/overview");
+        adminUsersCache = data.users || [];
+        adminRegsCache = data.registrations || [];
+
+        document.getElementById("admin-summary").textContent =
+          `当前身份：${data.viewer_role}｜注册用户数：${data.users_total}｜已提交报名：${data.registrations_total}｜有效报名数：${data.registrations_valid_total}`;
+
+        const regsBody = document.getElementById("admin-regs-tbody");
+        regsBody.innerHTML = adminRegsCache.length
+          ? adminRegsCache.map(r => {
+              const validBadge = r.is_valid
+                ? `<span class="pill ok">有效</span>`
+                : `<span class="pill bad" title="${escapeHtml(r.ban_reason || "已封禁")}">无效（已封禁）</span>`;
+              const editBtn = canCurrentAdminEditRegistration(r.role, r.user_id)
+                ? `<button class="btn" type="button" onclick="openAdminEditRegModal(${r.user_id})">修改报名</button>`
+                : `<span class="muted">-</span>`;
+              return `
+                <tr>
+                  <td>${escapeHtml(r.name)}</td>
+                  <td>${escapeHtml(r.game_name)}</td>
+                  <td>${escapeHtml(r.nickname)}</td>
+                  <td>${escapeHtml(r.email)}</td>
+                  <td><span class="pill ${r.role}">${escapeHtml(r.role)}</span></td>
+                  <td>${validBadge}</td>
+                  <td>${escapeHtml(r.updated_at)}</td>
+                  <td>${editBtn}</td>
+                </tr>
+              `;
+            }).join("")
+          : `<tr><td colspan="8" class="muted">暂无报名记录</td></tr>`;
+
+        const usersBody = document.getElementById("admin-users-tbody");
+        const isSuper = data.viewer_role === "super_admin";
+        usersBody.innerHTML = adminUsersCache.map(u => {
+          const statusBadge = u.is_banned
+            ? `<span class="pill bad">已封禁${u.ban_reason ? "：" + escapeHtml(u.ban_reason) : ""}</span>`
+            : `<span class="pill ok">正常</span>`;
+
+          const btns = [];
+          if (isSuper && u.role !== "super_admin") {
+            if (u.role === "admin") {
+              btns.push(`<button class="btn" type="button" onclick="handleSetRole(${u.id}, 'user')">撤销管理员</button>`);
+            } else {
+              btns.push(`<button class="btn btn-primary" type="button" onclick="handleSetRole(${u.id}, 'admin')">设为管理员</button>`);
+            }
+          }
+          if (canCurrentAdminEditRegistration(u.role, u.id)) {
+            btns.push(`<button class="btn" type="button" onclick="openAdminEditRegModal(${u.id})">编辑报名</button>`);
+          }
+          if (canCurrentAdminManageTarget(u.role, u.id)) {
+            if (u.is_banned) {
+              btns.push(`<button class="btn btn-success" type="button" onclick="handleUnbanUser(${u.id}, '${escapeJsStr(u.username)}')">解封</button>`);
+            } else {
+              btns.push(`<button class="btn btn-warn" type="button" onclick="handleBanUser(${u.id}, '${escapeJsStr(u.username)}')">封禁</button>`);
+            }
+            btns.push(`<button class="btn btn-danger" type="button" onclick="handleDeleteUser(${u.id}, '${escapeJsStr(u.username)}')">删除账户</button>`);
+          }
+
+          return `
+            <tr>
+              <td>${u.id}</td>
+              <td>${escapeHtml(u.username)}</td>
+              <td>${escapeHtml(u.email)}</td>
+              <td><span class="pill ${u.role}">${escapeHtml(u.role)}</span></td>
+              <td>${statusBadge}</td>
+              <td><div class="action-group">${btns.length ? btns.join("") : `<span class="muted">-</span>`}</div></td>
+            </tr>
+          `;
+        }).join("");
+      } catch (err) {
+        document.getElementById("admin-summary").textContent = "管理数据加载失败：" + err.message;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeJsStr(str) {
+      return String(str ?? "").replace(/\/g, "\\").replace(/'/g, "\'");
+    }
+
+    function renderPage(data) {
+      state = data;
+      const srv = data.server;
+
+      document.title = `${srv.name} - 主页`;
+      document.getElementById("site-title").textContent = srv.name;
+      document.getElementById("server-version-badge").textContent = `${srv.version} ${srv.loader}`;
+      document.getElementById("hero-name").textContent = srv.name;
+      document.getElementById("hero-note").textContent = srv.case_insensitive_note;
+      document.getElementById("meta-addr").textContent = srv.address;
+      document.getElementById("meta-ver").textContent = `${srv.version} / ${srv.loader}`;
+      document.getElementById("meta-online").textContent = srv.online_mode ? "开启（正版）" : "关闭（离线/自定义验证）";
+
+      const navActions = document.getElementById("nav-actions");
+      const heroCta = document.getElementById("hero-cta-group");
+
+      if (data.banned_session && data.user) {
+        document.getElementById("meta-reg").textContent = "报名无效（账户已封禁）";
+        showNotice(
+          document.getElementById("global-notice"),
+          `当前账户（${data.user.username}）已被封禁（原因：${data.ban_info?.reason || "未说明原因"}），你的报名信息已失效，且无法使用报名与模组下载功能。`,
+          "err"
+        );
+        navActions.innerHTML = `
+          <span class="muted">已封禁：<strong>${escapeHtml(data.user.username)}</strong></span>
+          <button class="btn btn-danger" type="button" id="logout-btn">退出登录</button>
+        `;
+        heroCta.innerHTML = `<span class="pill bad">账户已封禁 · 报名无效</span>`;
+        document.getElementById("logout-btn").addEventListener("click", handleLogout);
+      } else if (data.authenticated && data.user) {
+        const regLabel = data.my_registration ? "修改报名信息" : "立即报名";
+        document.getElementById("meta-reg").textContent = data.my_registration
+          ? `已报名且有效（${data.my_registration.mc_username}）`
+          : "已登录，尚未报名";
+
+        navActions.innerHTML = `
+          <span class="muted">已登录：<strong>${escapeHtml(data.user.username)}</strong></span>
+          <a class="btn" href="/mods">模组下载 (/mods)</a>
+          <button class="btn btn-success" type="button" id="nav-reg-btn">${regLabel}</button>
+          <button class="btn btn-danger" type="button" id="logout-btn">退出登录</button>
+        `;
+
+        heroCta.innerHTML = `
+          <button class="btn btn-success" type="button" id="hero-reg-btn">${regLabel}</button>
+          <a class="btn btn-primary" href="/mods">前往模组下载页</a>
+        `;
+
+        document.getElementById("nav-reg-btn").addEventListener("click", openRegModal);
+        document.getElementById("hero-reg-btn").addEventListener("click", openRegModal);
+        document.getElementById("logout-btn").addEventListener("click", handleLogout);
+      } else {
+        document.getElementById("meta-reg").textContent = "登录后可报名与查看模组";
+        navActions.innerHTML = `
+          <span class="muted">未登录</span>
+          <a class="btn btn-primary" href="/login">登录 / 注册</a>
+        `;
+        heroCta.innerHTML = `
+          <a class="btn btn-primary" href="/login">前往登录以报名与查看模组</a>
+        `;
+      }
+
+      const picsEl = document.getElementById("pics-gallery");
+      if (Array.isArray(data.pics) && data.pics.length > 0) {
+        picsEl.innerHTML = data.pics.map(src => `
+          <div class="gallery-card">
+            <img src="${escapeHtml(src)}" alt="服务器展示图" loading="lazy" />
+          </div>
+        `).join("");
+      } else {
+        picsEl.innerHTML = `<div class="muted">暂无展示图片（可在 <code>pics/</code> 目录放入图片文件）。</div>`;
+      }
+
+      const adminsEl = document.getElementById("admins-list");
+      if (Array.isArray(data.admins_intro) && data.admins_intro.length > 0) {
+        adminsEl.innerHTML = data.admins_intro.map(a => `
+          <div class="admin-card">
+            <div class="admin-name">${escapeHtml(a.name)}</div>
+            <div class="admin-bio">${escapeHtml(a.bio)}</div>
+          </div>
+        `).join("");
+      } else {
+        adminsEl.innerHTML = `<div class="muted">暂无管理员介绍。</div>`;
+      }
+
+      loadAdminOverview();
+    }
+
+    document.getElementById("close-reg-modal-btn").addEventListener("click", closeRegModal);
+    document.getElementById("cancel-reg-btn").addEventListener("click", closeRegModal);
+    document.getElementById("reg-modal").addEventListener("click", (e) => {
+      if (e.target.id === "reg-modal") closeRegModal();
     });
 
-    loadBootstrap();
+    document.getElementById("close-admin-reg-modal-btn").addEventListener("click", closeAdminEditRegModal);
+    document.getElementById("cancel-admin-reg-btn").addEventListener("click", closeAdminEditRegModal);
+    document.getElementById("admin-edit-reg-modal").addEventListener("click", (e) => {
+      if (e.target.id === "admin-edit-reg-modal") closeAdminEditRegModal();
+    });
+
+    document.getElementById("reg-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const modalNotice = document.getElementById("reg-modal-notice");
+      clearNotice(modalNotice);
+
+      const mcUsername = document.getElementById("mc-username-input").value.trim();
+      const displayName = document.getElementById("display-name-input").value.trim();
+      const consentEmail = document.getElementById("consent-email-input").checked;
+
+      try {
+        const res = await apiPost("/api/registrations", {
+          mc_username: mcUsername,
+          display_name: displayName,
+          consent_email: consentEmail,
+        });
+        closeRegModal();
+        showNotice(document.getElementById("global-notice"), res.message, "ok");
+        const fresh = await apiGet("/api/bootstrap");
+        renderPage(fresh);
+      } catch (err) {
+        showNotice(modalNotice, err.message, "err");
+      }
+    });
+
+    document.getElementById("admin-edit-reg-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const modalNotice = document.getElementById("admin-edit-reg-notice");
+      clearNotice(modalNotice);
+
+      const targetUserId = Number(document.getElementById("admin-reg-target-uid").value);
+      const mcUsername = document.getElementById("admin-reg-mc-input").value.trim();
+      const displayName = document.getElementById("admin-reg-name-input").value.trim();
+      const consentEmail = document.getElementById("admin-reg-consent-input").checked;
+
+      try {
+        const res = await apiPost("/api/admin/update-registration", {
+          target_user_id: targetUserId,
+          mc_username: mcUsername,
+          display_name: displayName,
+          consent_email: consentEmail,
+        });
+        closeAdminEditRegModal();
+        showNotice(document.getElementById("global-notice"), res.message, "ok");
+        await loadAdminOverview();
+      } catch (err) {
+        showNotice(modalNotice, err.message, "err");
+      }
+    });
+
+    (async () => {
+      try {
+        const data = await apiGet("/api/bootstrap");
+        renderPage(data);
+      } catch (err) {
+        showNotice(document.getElementById("global-notice"), "初始化失败：" + err.message, "err");
+      }
+    })();
   </script>
 </body>
 </html>

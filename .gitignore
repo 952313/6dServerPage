@@ -3,3 +3,4 @@
 *.pyc
 /.vscode/
 /.venv
+server_portal.db

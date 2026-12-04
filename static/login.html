@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>登录 / 注册 - 6D Server</title>
+  <style>
+    :root {
+      --bg: #0c1017;
+      --card: #141b26;
+      --card-2: #1a2332;
+      --text: #eef2f7;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --err: #ef4444;
+      --border: rgba(255, 255, 255, 0.1);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #152033 0%, var(--bg) 60%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      display: flex;
+      flex-direction: column;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .topbar {
+      border-bottom: 1px solid var(--border);
+      background: rgba(12, 16, 23, 0.85);
+      padding: 12px 20px;
+    }
+    .topbar-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 16px;
+    }
+    .box {
+      width: 100%;
+      max-width: 460px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--bg);
+      padding: 6px;
+      border-radius: 10px;
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--card-2);
+      color: var(--text);
+    }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    .field input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+    }
+    .row-flex { display: flex; gap: 8px; }
+    .row-flex input { flex: 1; }
+    .btn {
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .btn-primary {
+      width: 100%;
+      background: var(--accent);
+      color: #061018;
+      border: none;
+      font-weight: 700;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .link-row {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 10px;
+      font-size: 13px;
+    }
+    .notice {
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      display: none;
+    }
+    .notice.show { display: block; }
+    .notice.ok { background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(34, 197, 94, 0.35); color: #86efac; }
+    .notice.err { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; }
+    .sub-panel {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      display: none;
+    }
+    .sub-panel.show { display: block; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <strong>6D Server 账号中心</strong>
+      <a href="/">返回主页 (/)</a>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="box">
+      <div id="notice" class="notice"></div>
+
+      <div class="tabs">
+        <button class="tab-btn active" type="button" id="tab-login">登录</button>
+        <button class="tab-btn" type="button" id="tab-register">注册</button>
+      </div>
+
+      <!-- 登录表单 -->
+      <form id="login-form">
+        <div class="field">
+          <label for="login-account">用户名或邮箱</label>
+          <input type="text" id="login-account" required placeholder="输入用户名或邮箱" />
+        </div>
+        <div class="field">
+          <label for="login-password">密码</label>
+          <input type="password" id="login-password" required placeholder="输入密码" />
+        </div>
+        <button class="btn btn-primary" type="submit">立即登录</button>
+        <div class="link-row">
+          <a href="#" id="toggle-reset-btn">忘记密码 / 重置密码</a>
+          <a href="/">浏览主页</a>
+        </div>
+      </form>
+
+      <!-- 重置密码面板 -->
+      <div id="reset-panel" class="sub-panel">
+        <h3 style="margin:0 0 10px;font-size:16px;">重置密码</h3>
+        <div class="field">
+          <label for="reset-account">账号用户名或邮箱</label>
+          <div class="row-flex">
+            <input type="text" id="reset-account" placeholder="输入已注册的用户名或邮箱" />
+            <button class="btn" type="button" id="send-reset-code-btn">发送验证码</button>
+          </div>
+        </div>
+        <form id="reset-form">
+          <div class="field">
+            <label for="reset-code">邮箱验证码</label>
+            <input type="text" id="reset-code" maxlength="10" required placeholder="输入 6 位验证码" />
+          </div>
+          <div class="field">
+            <label for="reset-new-pw">新密码（至少 6 位）</label>
+            <input type="password" id="reset-new-pw" minlength="6" required />
+          </div>
+          <div class="field">
+            <label for="reset-confirm-pw">确认新密码</label>
+            <input type="password" id="reset-confirm-pw" minlength="6" required />
+          </div>
+          <button class="btn btn-primary" type="submit">确认重置密码</button>
+        </form>
+      </div>
+
+      <!-- 注册表单 -->
+      <form id="register-form" style="display:none;">
+        <div class="field">
+          <label for="reg-username">用户名（2~32 位，支持中英文、数字、下划线、短横线）</label>
+          <input type="text" id="reg-username" minlength="2" maxlength="32" required />
+        </div>
+        <div class="field">
+          <label for="reg-email">电子邮箱</label>
+          <div class="row-flex">
+            <input type="email" id="reg-email" required placeholder="name@example.com" />
+            <button class="btn" type="button" id="send-reg-code-btn">发送验证码</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="reg-code">邮箱验证码</label>
+          <input type="text" id="reg-code" maxlength="10" required placeholder="输入 6 位验证码" />
+        </div>
+        <div class="field">
+          <label for="reg-password">密码（至少 6 位）</label>
+          <input type="password" id="reg-password" minlength="6" required />
+        </div>
+        <div class="field">
+          <label for="reg-password-confirm">确认密码</label>
+          <input type="password" id="reg-password-confirm" minlength="6" required />
+        </div>
+        <button class="btn btn-primary" type="submit">注册并登录</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const noticeEl = document.getElementById("notice");
+    let regTimer = null;
+    let resetTimer = null;
+
+    function showNotice(msg, ok = true) {
+      noticeEl.textContent = msg;
+      noticeEl.className = "notice show " + (ok ? "ok" : "err");
+    }
+
+    async function apiGet(url) {
+      const res = await fetch(url, { method: "GET", credentials: "same-origin" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "请求失败");
+      return data;
+    }
+
+    async function apiPost(url, body = {}) {
+      const res = await fetch(url, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "操作失败");
+      return data;
+    }
+
+    function startCooldown(btn, seconds, timerRefName) {
+      if (timerRefName === "reg" && regTimer) clearInterval(regTimer);
+      if (timerRefName === "reset" && resetTimer) clearInterval(resetTimer);
+      let left = Number(seconds || 0);
+      if (left <= 0) {
+        btn.disabled = false;
+        btn.textContent = "发送验证码";
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = `${left}s 后重发`;
+      const iv = setInterval(() => {
+        left -= 1;
+        if (left <= 0) {
+          clearInterval(iv);
+          btn.disabled = false;
+          btn.textContent = "发送验证码";
+        } else {
+          btn.textContent = `${left}s 后重发`;
+        }
+      }, 1000);
+      if (timerRefName === "reg") regTimer = iv;
+      if (timerRefName === "reset") resetTimer = iv;
+    }
+
+    function switchTab(mode) {
+      const isLogin = mode === "login";
+      document.getElementById("tab-login").classList.toggle("active", isLogin);
+      document.getElementById("tab-register").classList.toggle("active", !isLogin);
+      document.getElementById("login-form").style.display = isLogin ? "block" : "none";
+      document.getElementById("register-form").style.display = isLogin ? "none" : "block";
+      if (!isLogin) {
+        document.getElementById("reset-panel").classList.remove("show");
+      }
+    }
+
+    document.getElementById("tab-login").addEventListener("click", () => switchTab("login"));
+    document.getElementById("tab-register").addEventListener("click", () => switchTab("register"));
+    document.getElementById("toggle-reset-btn").addEventListener("click", (e) => {
+      e.preventDefault();
+      document.getElementById("reset-panel").classList.toggle("show");
+    });
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await apiPost("/api/auth/login", {
+          account: document.getElementById("login-account").value.trim(),
+          password: document.getElementById("login-password").value,
+        });
+        window.location.href = "/";
+      } catch (err) {
+        showNotice(err.message, false);
+      }
+    });
+
+    document.getElementById("send-reg-code-btn").addEventListener("click", async () => {
+      const email = document.getElementById("reg-email").value.trim();
+      if (!email) {
+        showNotice("请先输入电子邮箱。", false);
+        return;
+      }
+      const btn = document.getElementById("send-reg-code-btn");
+      try {
+        const res = await apiPost("/api/auth/send-code", { email });
+        showNotice(res.message || "验证码已发送。", true);
+        startCooldown(btn, res.cooldown_remaining || 60, "reg");
+      } catch (err) {
+        showNotice(err.message, false);
+      }
+    });
+
+    document.getElementById("register-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await apiPost("/api/auth/register", {
+          username: document.getElementById("reg-username").value.trim(),
+          email: document.getElementById("reg-email").value.trim(),
+          code: document.getElementById("reg-code").value.trim(),
+          password: document.getElementById("reg-password").value,
+          password_confirm: document.getElementById("reg-password-confirm").value,
+        });
+        window.location.href = "/";
+      } catch (err) {
+        showNotice(err.message, false);
+      }
+    });
+
+    document.getElementById("send-reset-code-btn").addEventListener("click", async () => {
+      const account = document.getElementById("reset-account").value.trim();
+      if (!account) {
+        showNotice("请先输入用户名或邮箱。", false);
+        return;
+      }
+      const btn = document.getElementById("send-reset-code-btn");
+      try {
+        const res = await apiPost("/api/auth/forgot-password", { account });
+        showNotice(res.message, true);
+        startCooldown(btn, res.cooldown_remaining || 60, "reset");
+      } catch (err) {
+        showNotice(err.message, false);
+      }
+    });
+
+    document.getElementById("reset-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await apiPost("/api/auth/reset-password", {
+          account: document.getElementById("reset-account").value.trim(),
+          code: document.getElementById("reset-code").value.trim(),
+          new_password: document.getElementById("reset-new-pw").value,
+          new_password_confirm: document.getElementById("reset-confirm-pw").value,
+        });
+        showNotice(res.message, true);
+      } catch (err) {
+        showNotice(err.message, false);
+      }
+    });
+
+    (async () => {
+      try {
+        const boot = await apiGet("/api/bootstrap");
+        if (boot.authenticated) {
+          window.location.href = "/";
+        }
+      } catch (_) {}
+    })();
+  </script>
+</body>
+</html>

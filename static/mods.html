@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>模组下载 (/mods) - 6D Server</title>
+  <style>
+    :root {
+      --bg: #0c1017;
+      --card: #141b26;
+      --card-2: #1a2332;
+      --text: #eef2f7;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --border: rgba(255, 255, 255, 0.1);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top, #152033 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      line-height: 1.6;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      backdrop-filter: blur(12px);
+      background: rgba(12, 16, 23, 0.85);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+    .section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 22px;
+    }
+    .section h2 { margin: 0 0 12px; font-size: 20px; }
+    .mod-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 12px;
+    }
+    .mod-card {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .mod-name { font-weight: 700; font-size: 15px; }
+    .mod-file { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--muted); word-break: break-all; }
+    .mod-desc { font-size: 13px; color: #cbd5e1; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--accent);
+      color: #061018;
+      font-weight: 600;
+      font-size: 13px;
+      text-decoration: none;
+    }
+    .btn:hover { opacity: 0.92; text-decoration: none; }
+    .muted { color: var(--muted); font-size: 14px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div><strong>6D Server 模组列表 (/mods)</strong> <span class="muted" id="whoami"></span></div>
+      <div style="display:flex;gap:12px;">
+        <a href="/">返回主页 (/)</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="status-msg" class="muted" style="margin-bottom:14px;">正在验证登录状态并加载模组列表...</div>
+
+    <section class="section" id="required-section" style="display:none;">
+      <h2>必装模组（Required）</h2>
+      <div id="required-list" class="mod-list"></div>
+    </section>
+
+    <section class="section" id="optional-section" style="display:none;">
+      <h2>可选模组（Optional）</h2>
+      <div id="optional-list" class="mod-list"></div>
+    </section>
+  </main>
+
+  <script>
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderMods(containerId, items) {
+      const el = document.getElementById(containerId);
+      el.innerHTML = items.map(m => `
+        <div class="mod-card">
+          <div>
+            <div class="mod-name">${escapeHtml(m.name)}</div>
+            <div class="mod-file">${escapeHtml(m.file)}</div>
+            <div class="mod-desc" style="margin-top:6px;">${escapeHtml(m.desc)}</div>
+          </div>
+          <div>
+            <a class="btn" href="/api/mods/download/${encodeURIComponent(m.file)}">下载 .jar</a>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    (async () => {
+      try {
+        const bootRes = await fetch("/api/bootstrap", { method: "GET", credentials: "same-origin" });
+        const boot = await bootRes.json();
+        if (!boot.authenticated) {
+          window.location.href = "/login";
+          return;
+        }
+        document.getElementById("whoami").textContent = `｜当前用户：${boot.user.username}`;
+
+        const modsRes = await fetch("/api/mods", { method: "GET", credentials: "same-origin" });
+        if (modsRes.status === 401) {
+          window.location.href = "/login";
+          return;
+        }
+        const modsPayload = await modsRes.json();
+        const mods = modsPayload.mods || { required: [], optional: [] };
+
+        document.getElementById("status-msg").textContent =
+          `服务器版本：${boot.server.version} (${boot.server.loader}) —— 已为你解锁模组下载。`;
+
+        document.getElementById("required-section").style.display = "block";
+        document.getElementById("optional-section").style.display = "block";
+        renderMods("required-list", mods.required || []);
+        renderMods("optional-list", mods.optional || []);
+      } catch (err) {
+        document.getElementById("status-msg").textContent = "加载失败：" + err.message;
+      }
+    })();
+  </script>
+</body>
+</html>
