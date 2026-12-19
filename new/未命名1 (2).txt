@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6dsever — 我的世界服务器</title>
+<style>
+  :root{
+    --bg:#080b12;--card:rgba(255,255,255,.045);--border:rgba(255,255,255,.09);
+    --text:#e8eefc;--muted:#8b98b0;--accent:#4cc9f0;--accent-2:#7b61ff;--radius:16px;
+    --gold:#ffd166;--green:#7ee0b8;--red:#ff8a8a;
+  }
+  *{box-sizing:border-box}html{scroll-behavior:smooth}
+  body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--text);background:radial-gradient(1000px 600px at 12% -10%,rgba(123,97,255,.22),transparent 60%),radial-gradient(900px 500px at 88% 0%,rgba(76,201,240,.18),transparent 60%),var(--bg);background-attachment:fixed;min-height:100vh;-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}img,video{max-width:100%}
+
+  .nav{position:sticky;top:0;z-index:50;backdrop-filter:blur(14px);background:rgba(8,11,18,.72);border-bottom:1px solid var(--border)}
+  .nav-inner{max-width:1180px;margin:0 auto;padding:14px 22px;display:flex;align-items:center;gap:16px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.04em}
+  .logo-mark{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:13px;font-weight:900;color:#05121a;background:linear-gradient(135deg,var(--accent),var(--accent-2));box-shadow:0 6px 18px -6px rgba(76,201,240,.8)}
+  .logo-text{font-size:17px}
+  .nav-links{display:flex;gap:22px;margin-left:auto;font-size:14px;color:var(--muted)}
+  .nav-links a{transition:.2s;position:relative}.nav-links a:hover{color:var(--text)}
+  .nav-links a::after{content:"";position:absolute;left:0;bottom:-6px;height:2px;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:.25s;border-radius:2px}
+  .nav-links a:hover::after{width:100%}
+
+  .coin-pill{display:none;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:600;color:var(--gold);background:rgba(255,209,102,.1);border:1px solid rgba(255,209,102,.35);white-space:nowrap}
+  .coin-pill.show{display:inline-flex}
+  .coin-pill b{font-variant-numeric:tabular-nums}
+
+  .btn{border:0;cursor:pointer;font-family:inherit;font-size:14px;font-weight:600;padding:11px 22px;border-radius:12px;transition:.22s;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+  .btn-primary{color:#04121a;background:linear-gradient(135deg,var(--accent),var(--accent-2));box-shadow:0 10px 26px -12px rgba(76,201,240,.9)}
+  .btn-primary:hover{transform:translateY(-2px);box-shadow:0 16px 32px -14px rgba(123,97,255,.95)}
+  .btn-ghost{color:var(--text);background:rgba(255,255,255,.05);border:1px solid var(--border)}
+  .btn-ghost:hover{background:rgba(255,255,255,.1);border-color:rgba(76,201,240,.5)}
+  .btn-block{width:100%}.btn:active{transform:scale(.98)}.btn-sm{padding:9px 16px;font-size:13px;border-radius:10px}
+  .btn-gold{color:#1a1200;background:linear-gradient(135deg,#ffd166,#ffb703);box-shadow:0 10px 26px -12px rgba(255,183,3,.9)}
+  .btn-gold:hover{transform:translateY(-2px)}
+  .btn-danger{color:#fff;background:rgba(255,80,80,.16);border:1px solid rgba(255,80,80,.45)}
+  .btn-danger:hover{background:rgba(255,80,80,.28)}
+  .btn-admin{
+    color:#ffd166;
+    background:rgba(255,209,102,.10);
+    border:1px solid rgba(255,209,102,.38);
+    padding:13px 26px;
+  }
+  .btn-admin:hover{
+    background:rgba(255,209,102,.18);
+    border-color:rgba(255,209,102,.7);
+    transform:translateY(-2px);
+    box-shadow:0 16px 34px -20px rgba(255,209,102,.85);
+  }
+
+  .hero{max-width:1180px;margin:0 auto;padding:92px 22px 70px;text-align:center}
+  .badge-pill{display:inline-flex;align-items:center;gap:8px;padding:7px 16px;border-radius:999px;font-size:13px;color:var(--muted);border:1px solid var(--border);background:rgba(255,255,255,.03);margin-bottom:26px}
+  .dot{width:7px;height:7px;border-radius:50%;background:#3ddc97;box-shadow:0 0 12px #3ddc97}
+  .title{margin:0;font-size:clamp(3rem,11vw,6.8rem);font-weight:900;letter-spacing:.05em;line-height:1;background:linear-gradient(120deg,#ffffff 5%,#4cc9f0 45%,#7b61ff 85%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 12px 40px rgba(76,201,240,.28))}
+  .subtitle{max-width:680px;margin:26px auto 0;color:var(--muted);font-size:16px;line-height:1.8}
+  .hero-actions{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:38px}
+  .stats{display:flex;gap:44px;justify-content:center;flex-wrap:wrap;margin-top:64px}
+  .stat b{display:block;font-size:26px;background:linear-gradient(120deg,var(--accent),var(--accent-2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .stat span{font-size:13px;color:var(--muted)}
+
+  .section{max-width:1180px;margin:0 auto;padding:60px 22px}
+  .section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:30px}
+  h2.sec-title{margin:0;font-size:clamp(1.5rem,3.4vw,2.1rem);letter-spacing:.02em}
+  .sec-desc{margin:8px 0 0;color:var(--muted);font-size:14px}
+
+  .search{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 16px;border:1px solid var(--border);border-radius:14px;background:rgba(255,255,255,.04);transition:.2s}
+  .search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(76,201,240,.14)}
+  .search input{border:0;background:transparent;outline:none;color:var(--text);font-size:14px;font-family:inherit;width:170px}
+  .search input::placeholder{color:#5d6b83}
+  .search button{border:0;border-radius:10px;padding:9px 16px;cursor:pointer;font-family:inherit;font-size:13px;font-weight:600;color:#04121a;background:linear-gradient(135deg,var(--accent),var(--accent-2))}
+
+  .tabs{display:inline-flex;gap:6px;padding:5px;border-radius:14px;background:rgba(255,255,255,.045);border:1px solid var(--border)}
+  .tab{border:0;background:transparent;color:var(--muted);cursor:pointer;font-family:inherit;font-size:14px;font-weight:600;padding:9px 22px;border-radius:10px;transition:.22s}
+  .tab:hover{color:var(--text)}.tab.active{color:#04121a;background:linear-gradient(135deg,var(--accent),var(--accent-2))}
+
+  .grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+  .hidden{display:none !important}
+  .media{position:relative;border-radius:var(--radius);overflow:hidden;border:1px solid var(--border);background:var(--card);transition:.3s cubic-bezier(.2,.7,.3,1)}
+  .media img,.media video{display:block;width:100%;height:210px;object-fit:cover;background:#0d1220}
+  .media:hover{transform:translateY(-5px);border-color:rgba(76,201,240,.55);box-shadow:0 22px 44px -22px rgba(76,201,240,.85)}
+  .media-cap{padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .media-cap h4{margin:0;font-size:14.5px;font-weight:600}
+  .media-cap span{font-size:12px;color:var(--muted)}
+  .tag{font-size:11px;padding:4px 10px;border-radius:999px;color:var(--accent);background:rgba(76,201,240,.12);border:1px solid rgba(76,201,240,.3);white-space:nowrap}
+
+  .member{padding:26px 22px;border-radius:var(--radius);text-align:center;background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.015));border:1px solid var(--border);transition:.28s}
+  .member:hover{transform:translateY(-5px);border-color:rgba(123,97,255,.5);box-shadow:0 24px 50px -26px rgba(123,97,255,.95)}
+  .avatar{width:76px;height:76px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center;font-size:26px;font-weight:800;color:#04121a;background:linear-gradient(135deg,var(--accent),var(--accent-2));box-shadow:0 10px 30px -12px rgba(76,201,240,.9)}
+  .member h3{margin:0 0 10px;font-size:17px}
+  .role{display:inline-block;font-size:12px;padding:5px 14px;border-radius:999px;font-weight:600}
+  .role-creator{color:#04121a;background:linear-gradient(135deg,#4cc9f0,#7b61ff)}
+  .role-admin{color:#ffd166;background:rgba(255,209,102,.12);border:1px solid rgba(255,209,102,.35)}
+  .member p{margin:14px 0 0;font-size:13px;color:var(--muted);line-height:1.7}
+
+  .admin-row{display:flex;justify-content:center;margin-top:26px}
+  .admin-tip{text-align:center;font-size:12.5px;color:var(--muted);margin:12px 0 0}
+
+  .workbench{display:grid;gap:18px;grid-template-columns:1.15fr .85fr}
+  @media (max-width:860px){.workbench{grid-template-columns:1fr}}
+  .panel-card{padding:26px;border-radius:var(--radius);border:1px solid var(--border);background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.015))}
+  .panel-card h3{margin:0 0 6px;font-size:17px}
+  .panel-card .p-sub{margin:0 0 20px;font-size:13px;color:var(--muted);line-height:1.7}
+  .creator-stats{display:grid;gap:12px;grid-template-columns:repeat(3,1fr);margin-bottom:22px}
+  .cstat{text-align:center;padding:14px 8px;border-radius:12px;background:rgba(255,255,255,.045);border:1px solid var(--border)}
+  .cstat b{display:block;font-size:20px;background:linear-gradient(120deg,var(--accent),var(--accent-2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .cstat span{font-size:11.5px;color:var(--muted)}
+  .work-list{display:flex;flex-direction:column;gap:10px;max-height:230px;overflow-y:auto}
+  .work-item{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:11px;background:rgba(255,255,255,.04);border:1px solid var(--border);font-size:13.5px}
+  .work-item .wicon{font-size:16px;flex-shrink:0}.work-item .wname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .work-item .wtype{font-size:11px;color:var(--accent);border:1px solid rgba(76,201,240,.3);background:rgba(76,201,240,.1);padding:3px 9px;border-radius:999px;white-space:nowrap}
+  .empty-tip{font-size:13px;color:var(--muted);text-align:center;padding:18px 0;margin:0}
+
+  .contact-card{padding:34px;border-radius:22px;border:1px solid var(--border);background:linear-gradient(160deg,rgba(123,97,255,.10),rgba(76,201,240,.06))}
+  .field{margin-bottom:18px}
+  .field label{display:block;font-size:13px;color:var(--muted);margin-bottom:8px}
+  .input{width:100%;padding:13px 15px;border-radius:12px;font-family:inherit;font-size:14.5px;color:var(--text);background:rgba(255,255,255,.045);border:1px solid var(--border);outline:none;transition:.2s}
+  .input::placeholder{color:#5d6b83}
+  .input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(76,201,240,.15);background:rgba(255,255,255,.06)}
+  .input.error{border-color:#ff5f6d !important;box-shadow:0 0 0 3px rgba(255,95,109,.16) !important}
+  textarea.input{resize:vertical;min-height:110px}
+  select.input{cursor:pointer}select.input option{background:#0d1220;color:var(--text)}
+
+  footer{border-top:1px solid var(--border);margin-top:40px;padding:30px 22px;text-align:center;color:var(--muted);font-size:13px}
+  footer b{color:var(--text)}
+
+  .modal{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:rgba(4,7,12,.76);backdrop-filter:blur(7px);opacity:0;visibility:hidden;transition:.26s}
+  .modal.open{opacity:1;visibility:visible}
+  .modal-card{position:relative;width:min(420px,100%);padding:36px 32px 30px;border-radius:22px;background:linear-gradient(160deg,#131c2b,#0a0f18);border:1px solid rgba(255,255,255,.12);box-shadow:0 40px 90px -30px rgba(0,0,0,.95);transform:translateY(16px) scale(.97);transition:.28s cubic-bezier(.2,.7,.3,1);max-height:92vh;overflow-y:auto}
+  .modal.open .modal-card{transform:none}
+  .modal-card h2{margin:0 0 6px;font-size:22px}
+  .modal-card .m-sub{margin:0 0 24px;color:var(--muted);font-size:13.5px;line-height:1.7}
+  .modal-close{position:absolute;top:14px;right:14px;width:34px;height:34px;border-radius:10px;border:1px solid var(--border);background:rgba(255,255,255,.05);color:var(--muted);font-size:19px;line-height:1;cursor:pointer;transition:.2s;z-index:2}
+  .modal-close:hover{color:#fff;background:rgba(255,80,80,.18);border-color:rgba(255,80,80,.5)}
+  .check{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--muted);margin:4px 0 22px;cursor:pointer}
+  .check input{accent-color:var(--accent);width:15px;height:15px}
+  .hint{text-align:center;font-size:13px;color:var(--muted);margin:20px 0 0}
+  .hint a{color:var(--accent);font-weight:600}.hint a:hover{text-decoration:underline}
+  .form-panel{animation:fadeIn .25s ease}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .modal-card.admin-card{width:min(680px,100%)}
+  .admin-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+  .group-title{margin:26px 0 14px;font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:10px}
+  .group-title::after{content:"";flex:1;height:1px;background:var(--border)}
+  .group-title:first-of-type{margin-top:6px}
+
+  .modal-card.user-card{width:min(600px,100%)}
+  .user-head{display:flex;align-items:center;gap:16px;margin-bottom:22px}
+  .user-ava{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:800;color:#04121a;background:linear-gradient(135deg,var(--accent),var(--accent-2));flex-shrink:0}
+  .user-head h2{margin:0 0 4px;font-size:19px}
+  .user-head .u-mail{font-size:12.5px;color:var(--muted)}
+  .balance-box{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-radius:14px;margin-bottom:22px;border:1px solid rgba(255,209,102,.3);background:linear-gradient(120deg,rgba(255,209,102,.10),rgba(76,201,240,.06))}
+  .balance-box .b-label{font-size:13px;color:var(--muted)}
+  .balance-box .b-val{font-size:22px;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
+  .user-section-title{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.08em;margin:20px 0 10px;display:flex;align-items:center;gap:8px}
+  .user-list{display:flex;flex-direction:column;gap:8px;max-height:180px;overflow-y:auto;margin-bottom:6px}
+  .user-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
+
+  .modal-card.daily-card{width:min(780px,100%);padding:28px 26px 24px}
+  .daily-card h2{font-size:21px}
+  .daily-summary{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+  .ds-box{flex:1;min-width:120px;padding:12px 16px;border-radius:13px;border:1px solid var(--border);background:rgba(255,255,255,.04);text-align:center}
+  .ds-box b{display:block;font-size:19px;color:var(--accent);font-variant-numeric:tabular-nums}
+  .ds-box span{font-size:11.5px;color:var(--muted)}
+  .ds-box.gold b{color:var(--gold)}
+  .ds-box.green b{color:var(--green)}
+
+  .daily-tabs{display:flex;gap:6px;margin-bottom:18px;flex-wrap:wrap}
+  .daily-tab{border:1px solid var(--border);background:rgba(255,255,255,.04);color:var(--muted);cursor:pointer;font-family:inherit;font-size:13px;font-weight:600;padding:9px 18px;border-radius:999px;transition:.2s}
+  .daily-tab:hover{color:var(--text);border-color:rgba(76,201,240,.4)}
+  .daily-tab.active{color:#04121a;background:linear-gradient(135deg,var(--accent),var(--accent-2));border-color:transparent}
+
+  .gacha-area{text-align:center;padding:10px 0 6px}
+  .gacha-slot{width:200px;height:200px;margin:0 auto 22px;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:2px dashed rgba(255,255,255,.16);background:radial-gradient(circle at 50% 40%,rgba(123,97,255,.12),rgba(76,201,240,.05));transition:.3s;position:relative;overflow:hidden}
+  .gacha-slot.rolling{animation:gachaShake .5s ease infinite}
+  .gacha-slot.revealed{border-style:solid;border-color:rgba(255,209,102,.6);background:radial-gradient(circle at 50% 40%,rgba(255,209,102,.14),rgba(123,97,255,.08));box-shadow:0 0 40px -8px rgba(255,209,102,.5)}
+  .gacha-slot .g-emoji{font-size:56px;line-height:1}
+  .gacha-slot .g-name{font-size:14px;font-weight:700;color:var(--text);padding:0 12px}
+  .gacha-slot .g-placeholder{font-size:13px;color:var(--muted)}
+  @keyframes gachaShake{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-3px) rotate(-1deg)}75%{transform:translateY(3px) rotate(1deg)}}
+
+  .gacha-desc{font-size:12.5px;color:var(--muted);margin:0 0 18px}
+  .gacha-done-tip{font-size:12.5px;color:var(--muted);margin-top:14px}
+
+  .quest-list{display:flex;flex-direction:column;gap:10px;max-height:46vh;overflow-y:auto;padding-right:4px}
+  .quest-row{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--border);transition:.2s}
+  .quest-row.done{opacity:.55;border-color:rgba(126,224,184,.3)}
+  .quest-info{flex:1;min-width:0}
+  .quest-info h4{margin:0 0 4px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+  .quest-info p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.5}
+  .quest-reward{font-size:14px;font-weight:800;color:var(--gold);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .quest-progress{height:5px;border-radius:999px;background:rgba(255,255,255,.08);margin-top:8px;overflow:hidden}
+  .quest-progress i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .4s}
+  .quest-status{font-size:11.5px;padding:4px 10px;border-radius:999px;white-space:nowrap;font-weight:600}
+  .qs-done{color:var(--green);background:rgba(126,224,184,.12);border:1px solid rgba(126,224,184,.3)}
+  .quest-btn{white-space:nowrap;padding:7px 14px;font-size:12px;border-radius:9px}
+
+  .deal-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));max-height:50vh;overflow-y:auto;padding-right:4px}
+  .deal-card{padding:20px;border-radius:14px;border:1px solid var(--border);background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.015));display:flex;flex-direction:column;gap:9px;transition:.25s;position:relative;overflow:hidden}
+  .deal-card:hover{transform:translateY(-4px);border-color:rgba(255,209,102,.5);box-shadow:0 20px 40px -24px rgba(255,183,3,.7)}
+  .deal-badge{position:absolute;top:10px;right:10px;font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:999px;color:#1a1200;background:linear-gradient(135deg,#ffd166,#ffb703)}
+  .deal-icon{font-size:28px}
+  .deal-card h4{margin:0;font-size:15px}
+  .deal-old{font-size:12px;color:var(--muted);text-decoration:line-through;font-variant-numeric:tabular-nums}
+  .deal-price{font-size:16px;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:5px}
+  .deal-card .btn{margin-top:4px}
+
+  .modal-card.shop-card{width:min(900px,100%);padding:28px 24px 24px}
+  .shop-card h2{font-size:21px}
+  .shop-balance{display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;margin-bottom:18px;font-size:13.5px;border:1px solid rgba(255,209,102,.3);background:rgba(255,209,102,.08);color:var(--gold)}
+  .shop-balance b{font-variant-numeric:tabular-nums}
+  .shop-toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+  .shop-search{flex:1;min-width:180px;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 14px;border:1px solid var(--border);border-radius:12px;background:rgba(255,255,255,.04)}
+  .shop-search input{border:0;background:transparent;outline:none;color:var(--text);font-size:13.5px;font-family:inherit;width:100%}
+  .shop-search input::placeholder{color:#5d6b83}
+  .shop-search button{border:0;border-radius:9px;padding:8px 14px;cursor:pointer;font-family:inherit;font-size:12.5px;font-weight:600;color:#04121a;background:linear-gradient(135deg,var(--accent),var(--accent-2));white-space:nowrap}
+  .shop-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:20px}
+  .shop-tab{border:1px solid var(--border);background:rgba(255,255,255,.04);color:var(--muted);cursor:pointer;font-family:inherit;font-size:13px;font-weight:600;padding:8px 16px;border-radius:999px;transition:.2s;white-space:nowrap}
+  .shop-tab:hover{color:var(--text);border-color:rgba(76,201,240,.4)}
+  .shop-tab.active{color:#04121a;background:linear-gradient(135deg,var(--accent),var(--accent-2));border-color:transparent}
+  .shop-panel{max-height:52vh;overflow-y:auto;padding-right:6px}
+  .shop-table{width:100%;border-collapse:collapse;font-size:13.5px}
+  .shop-table th{text-align:left;padding:10px 8px;color:var(--muted);font-weight:600;font-size:12px;letter-spacing:.06em;border-bottom:1px solid var(--border);position:sticky;top:0;background:rgba(13,18,32,.96);backdrop-filter:blur(4px);z-index:1}
+  .shop-table td{padding:10px 8px;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:middle}
+  .shop-table tr:last-child td{border-bottom:0}
+  .shop-table tr:hover td{background:rgba(76,201,240,.04)}
+  .item-name{display:flex;align-items:center;gap:9px}
+  .item-icon{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font-size:13px;background:rgba(255,255,255,.06);flex-shrink:0}
+  .price-buy{color:var(--gold);font-weight:700;font-variant-numeric:tabular-nums}
+  .price-sell{color:var(--green);font-weight:600;font-variant-numeric:tabular-nums;font-size:12.5px}
+  .price-buy::before{content:"🪙 ";font-size:12px}
+  .price-sell::before{content:"♻️ ";font-size:12px}
+  .shop-table .btn-sm{padding:6px 14px;font-size:12px;border-radius:8px}
+  .shop-legend{display:flex;gap:20px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
+  .shop-legend span{display:flex;align-items:center;gap:6px}
+
+  .toast{position:fixed;left:50%;bottom:34px;z-index:300;transform:translate(-50%,24px);opacity:0;pointer-events:none;padding:13px 24px;border-radius:14px;font-size:14px;font-weight:600;color:#04121a;background:linear-gradient(135deg,var(--accent),var(--accent-2));box-shadow:0 20px 45px -18px rgba(76,201,240,.95);transition:.32s cubic-bezier(.2,.7,.3,1);white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  .reveal{opacity:0;transform:translateY(26px);transition:.7s cubic-bezier(.2,.7,.3,1)}
+  .reveal.in{opacity:1;transform:none}
+  .reveal.fallback{opacity:1;transform:none}
+
+  @media (max-width:720px){
+    .nav-links{display:none}.stats{gap:28px}.hero{padding-top:64px}.section{padding:44px 18px}
+    .creator-stats{grid-template-columns:1fr 1fr 1fr}
+    .shop-table{font-size:12.5px}.shop-table th,.shop-table td{padding:8px 5px}
+    .shop-table .btn-sm{padding:5px 9px;font-size:11px}.shop-card{padding:20px 14px}
+    .coin-pill{display:none !important}
+    .quest-row{flex-wrap:wrap;gap:8px}.quest-reward{font-size:13px}
+    .daily-card{padding:20px 14px}
+    .gacha-slot{width:160px;height:160px}
+  }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav-inner">
+    <a class="logo" href="#top"><span class="logo-mark">6d</span><span class="logo-text">6dsever</span></a>
+    <nav class="nav-links">
+      <a href="#showcase">作品展示</a>
+      <a href="#dailyShop">每日商店</a>
+      <a href="#creator">创作者专区</a>
+      <a href="#market">服务器内交易</a>
+      <a href="#contact">联系我们</a>
+    </nav>
+    <span class="coin-pill" id="coinPill">🪙 <b id="navCoin">0</b></span>
+    <button class="btn btn-ghost" id="loginBtn">登录</button>
+  </div>
+</header>
+
+<section class="hero" id="top">
+  <span class="badge-pill"><span class="dot"></span> Minecraft 1.20.1 · 服务器运行中</span>
+  <h1 class="title">6dsever</h1>
+  <p class="subtitle">完成每日任务赚取网站金币，在网站购买装备后由管理员在游戏内发放。每天一次免费抽卡，每日特惠轮换。</p>
+  <div class="hero-actions">
+    <button class="btn btn-primary" id="joinBtn">立即加入</button>
+    <button class="btn btn-gold" id="heroDailyBtn">🎁 进入每日商店</button>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>1,286</b><span>成员</span></div>
+    <div class="stat"><b>342</b><span>作品</span></div>
+    <div class="stat"><b>99.9%</b><span>在线率</span></div>
+  </div>
+</section>
+
+<section class="section" id="showcase">
+  <div class="section-head reveal">
+    <div><h2 class="sec-title">作品展示</h2><p class="sec-desc">图片与视频，都来自 6dsever 社区的创作者们。</p></div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
+      <form class="search" id="searchForm"><input type="text" id="searchInput" placeholder="搜索作品 / 作者…"><button type="submit">搜索</button></form>
+      <div class="tabs"><button class="tab active" data-tab="images">🖼 图片</button><button class="tab" data-tab="videos">🎬 视频</button></div>
+    </div>
+  </div>
+  <div class="grid panel" id="images">
+    <figure class="media"><img src="https://picsum.photos/seed/6dsever01/700/460" alt="城市夜景"><figcaption class="media-cap"><h4>霓虹之城</h4><span class="tag">摄影</span></figcaption></figure>
+    <figure class="media"><img src="https://picsum.photos/seed/6dsever02/700/460" alt="山间晨雾"><figcaption class="media-cap"><h4>山间晨雾</h4><span class="tag">风景</span></figcaption></figure>
+    <figure class="media"><img src="https://picsum.photos/seed/6dsever03/700/460" alt="抽象光影"><figcaption class="media-cap"><h4>抽象光影</h4><span class="tag">设计</span></figcaption></figure>
+    <figure class="media"><img src="https://picsum.photos/seed/6dsever04/700/460" alt="海岸线"><figcaption class="media-cap"><h4>海岸线</h4><span class="tag">旅行</span></figcaption></figure>
+    <figure class="media"><img src="https://picsum.photos/seed/6dsever05/700/460" alt="森林小径"><figcaption class="media-cap"><h4>森林小径</h4><span class="tag">自然</span></figcaption></figure>
+    <figure class="media"><img src="https://picsum.photos/seed/6dsever06/700/460" alt="城市建筑"><figcaption class="media-cap"><h4>几何建筑</h4><span class="tag">建筑</span></figcaption></figure>
+  </div>
+  <div class="grid panel hidden" id="videos">
+    <figure class="media"><video controls preload="none" poster="https://picsum.photos/seed/6dv1/700/460"><source src="https://media.w3.org/2010/05/sintel/trailer.mp4" type="video/mp4">你的浏览器不支持视频播放。</video><figcaption class="media-cap"><h4>Sintel 预告片</h4><span class="tag">动画</span></figcaption></figure>
+    <figure class="media"><video controls preload="none" poster="https://picsum.photos/seed/6dv2/700/460"><source src="https://www.w3schools.com/html/mov_bbb.mp4" type="video/mp4">你的浏览器不支持视频播放。</video><figcaption class="media-cap"><h4>Big Buck Bunny</h4><span class="tag">短片</span></figcaption></figure>
+    <figure class="media"><video controls preload="none" poster="https://picsum.photos/seed/6dv3/700/460"><source src="https://media.w3.org/2010/05/sintel/trailer.mp4" type="video/mp4">你的浏览器不支持视频播放。</video><figcaption class="media-cap"><h4>幕后花絮</h4><span class="tag">记录</span></figcaption></figure>
+  </div>
+</section>
+
+<section class="section" id="dailyShop">
+  <div class="section-head reveal">
+    <div>
+      <h2 class="sec-title">每日商店</h2>
+      <p class="sec-desc">每天 4 个不重复任务 + 每日一次抽卡 + 4 个可合成物品特惠，全部每天刷新。</p>
+    </div>
+  </div>
+  <div class="admin-row">
+    <button class="btn btn-primary" id="dailyShopBtn" style="padding:16px 40px;font-size:16px;">🎁 进入每日商店</button>
+  </div>
+  <p class="admin-tip reveal">进入后先抽卡，再完成任务，最后逛逛今日特惠</p>
+</section>
+
+<section class="section" id="creator">
+  <div class="section-head reveal">
+    <div><h2 class="sec-title">创作者专区</h2><p class="sec-desc">发布你的作品，查看创作数据，让更多人看到你的名字。</p></div>
+  </div>
+  <div class="workbench">
+    <div class="panel-card reveal">
+      <h3>📤 发布新作品</h3>
+      <p class="p-sub">登录后可发布作品。填写标题与媒体地址，作品会保存在你的账号中。</p>
+      <form id="uploadForm" novalidate>
+        <div class="field"><label for="workTitle">作品标题 *</label><input class="input" type="text" id="workTitle" placeholder="例如：城市黄昏"></div>
+        <div class="field"><label for="workType">作品类型</label><select class="input" id="workType"><option value="图片">🖼 图片</option><option value="视频">🎬 视频</option></select></div>
+        <div class="field"><label for="workUrl">媒体地址 *</label><input class="input" type="url" id="workUrl" placeholder="https://…"></div>
+        <button class="btn btn-primary btn-block" type="submit">发布作品</button>
+      </form>
+    </div>
+    <div class="panel-card reveal">
+      <h3>📊 创作数据</h3><p class="p-sub">数据会在你发布作品后实时更新并保存。</p>
+      <div class="creator-stats">
+        <div class="cstat"><b id="statWorks">0</b><span>作品数</span></div>
+        <div class="cstat"><b id="statViews">0</b><span>总播放</span></div>
+        <div class="cstat"><b id="statFans">0</b><span>粉丝</span></div>
+      </div>
+      <h3 style="margin-top:6px">🗂 我的作品</h3><p class="p-sub" style="margin-bottom:14px">仅显示当前登录账号发布的作品。</p>
+      <div class="work-list" id="workList"><p class="empty-tip">登录并发布作品后，这里会显示你的作品。</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="market">
+  <div class="section-head reveal">
+    <div>
+      <h2 class="sec-title">服务器内交易</h2>
+      <p class="sec-desc">用网站金币购买游戏内物品，购买后由管理员在游戏内发放。金币仅在本站使用，游戏内不通用。</p>
+    </div>
+  </div>
+  <div class="admin-row">
+    <button class="btn btn-gold" id="shopBtn" style="padding:16px 40px;font-size:16px;">🪙 服务器内交易</button>
+  </div>
+  <p class="admin-tip reveal">点击打开完整价目表 · 支持搜索与分类筛选</p>
+</section>
+
+<section class="section" id="team">
+  <div class="section-head reveal">
+    <div><h2 class="sec-title">6dsever 团队</h2><p class="sec-desc">创作者与服务器管理员，都在这里。</p></div>
+  </div>
+  <div class="admin-row">
+    <button class="btn btn-admin" id="adminBtn">🛡️ 服务器维护及管理</button>
+  </div>
+  <p class="admin-tip reveal">点击查看创作者团队与服务器管理员信息</p>
+</section>
+
+<section class="section" id="contact">
+  <div class="contact-card reveal">
+    <h2 class="sec-title" style="margin-bottom:8px">联系我们</h2>
+    <p class="sec-desc" style="margin-bottom:26px">想投稿作品、申请创作者认证，或者反馈服务器问题？留下你的信息吧。</p>
+    <form id="contactForm">
+      <div style="display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+        <div class="field"><label for="cName">你的称呼 *</label><input class="input" type="text" id="cName" placeholder="例如：小明" required></div>
+        <div class="field"><label for="cMail">邮箱 *</label><input class="input" type="email" id="cMail" placeholder="you@example.com" required></div>
+      </div>
+      <div class="field"><label for="cMsg">留言内容 *</label><textarea class="input" id="cMsg" placeholder="想说的话都可以写在这里…" required></textarea></div>
+      <button class="btn btn-primary" type="submit">发送消息</button>
+    </form>
+  </div>
+</section>
+
+<footer>© 2025 <b>6dsever</b> · Minecraft 1.20.1 服务器 · 金币仅在网站使用，游戏内发放物品</footer>
+
+<!-- 登录/注册 -->
+<div class="modal" id="loginModal" aria-hidden="true">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <button class="modal-close" id="closeModal" aria-label="关闭">×</button>
+    <div class="form-panel" id="loginPanel">
+      <h2 id="modalTitle">登录 6dsever</h2><p class="m-sub">请使用注册邮箱登录。</p>
+      <form id="loginForm" novalidate>
+              <div class="field"><label for="loginEmail">邮箱</label><input class="input" type="email" id="loginEmail" placeholder="you@example.com" autocomplete="email"></div>
+        <div class="field"><label for="loginPassword">密码</label><input class="input" type="password" id="loginPassword" placeholder="请输入密码" autocomplete="current-password"></div>
+        <label class="check"><input type="checkbox" id="saveLogin"> 保存此次登录（下次自动填入邮箱与密码）</label>
+        <button class="btn btn-primary btn-block" type="submit">登 录</button>
+      </form>
+      <p class="hint">还没有账号？<a href="#" id="toRegister">用邮箱注册</a></p>
+    </div>
+    <div class="form-panel hidden" id="registerPanel">
+      <h2>注册 6dsever</h2><p class="m-sub">使用邮箱创建账号，注册后自动填入登录信息。新账号赠送 1,000 金币。</p>
+      <form id="registerForm" novalidate>
+        <div class="field"><label for="regEmail">邮箱 *</label><input class="input" type="email" id="regEmail" placeholder="you@example.com" autocomplete="email"></div>
+        <div class="field"><label for="regName">用户名 *</label><input class="input" type="text" id="regName" placeholder="至少 3 个字符" autocomplete="nickname"></div>
+        <div class="field"><label for="regPassword">密码 *</label><input class="input" type="password" id="regPassword" placeholder="至少 6 位" autocomplete="new-password"></div>
+        <div class="field"><label for="regPassword2">确认密码 *</label><input class="input" type="password" id="regPassword2" placeholder="再次输入密码" autocomplete="new-password"></div>
+        <label class="check"><input type="checkbox" id="agree"> 我已阅读并同意社区规则</label>
+        <button class="btn btn-primary btn-block" type="submit">注 册</button>
+      </form>
+      <p class="hint">已有账号？<a href="#" id="toLogin">返回登录</a></p>
+    </div>
+  </div>
+</div>
+
+<!-- 用户中心 -->
+<div class="modal" id="userModal" aria-hidden="true">
+  <div class="modal-card user-card" role="dialog" aria-modal="true" aria-labelledby="userTitle">
+    <button class="modal-close" id="closeUserModal" aria-label="关闭">×</button>
+    <div class="user-head">
+      <div class="user-ava" id="userAva">?</div>
+      <div><h2 id="userTitle">用户</h2><div class="u-mail" id="userMail">—</div></div>
+    </div>
+    <div class="balance-box"><span class="b-label">🪙 金币余额</span><span class="b-val" id="userBalance">0</span></div>
+    <div class="user-section-title">🎒 我的背包</div>
+    <div class="user-list" id="userInventory"><p class="empty-tip">背包空空如也。</p></div>
+    <div class="user-section-title">🧾 最近交易</div>
+    <div class="user-list" id="userTrades"><p class="empty-tip">暂无交易记录。</p></div>
+    <div class="user-actions">
+      <button class="btn btn-gold btn-sm" id="goShopBtn">🪙 去交易市场</button>
+      <button class="btn btn-primary btn-sm" id="goDailyBtn">🎁 去每日商店</button>
+      <button class="btn btn-danger btn-sm" id="logoutBtn">退出登录</button>
+    </div>
+  </div>
+</div>
+
+<!-- 每日商店 -->
+<div class="modal" id="dailyModal" aria-hidden="true">
+  <div class="modal-card daily-card" role="dialog" aria-modal="true" aria-labelledby="dailyTitle">
+    <button class="modal-close" id="closeDailyModal" aria-label="关闭">×</button>
+    <h2 id="dailyTitle">🎁 每日商店</h2>
+    <p class="m-sub">每天 4 个不重复任务、一次免费抽卡、4 个可合成物品特惠。全部每天刷新。</p>
+
+    <div class="daily-summary">
+      <div class="ds-box gold"><b id="dsGacha">?</b><span>今日抽卡</span></div>
+      <div class="ds-box"><b id="dsQuest">0 / 4</b><span>任务完成</span></div>
+      <div class="ds-box green"><b id="dsDeals">4</b><span>今日特惠</span></div>
+    </div>
+
+    <div class="daily-tabs" id="dailyTabs">
+      <button class="daily-tab active" data-dt="gacha">🎴 每日抽卡</button>
+      <button class="daily-tab" data-dt="quests">📋 每日任务</button>
+      <button class="daily-tab" data-dt="deals">🛒 每日特惠</button>
+    </div>
+
+    <div id="dailyContent"></div>
+  </div>
+</div>
+
+<!-- 服务器维护及管理 -->
+<div class="modal" id="adminModal" aria-hidden="true">
+  <div class="modal-card admin-card" role="dialog" aria-modal="true" aria-labelledby="adminTitle">
+    <button class="modal-close" id="closeAdminModal" aria-label="关闭">×</button>
+    <h2 id="adminTitle">🛡️ 服务器维护及管理</h2><p class="m-sub">6dsever 的创作者团队与服务器管理员都在这里。</p>
+    <h3 class="group-title">创作者</h3>
+    <div class="admin-grid">
+      <article class="member"><div class="avatar">凌</div><h3>凌 · Ling</h3><span class="role role-creator">创作者</span><p>视觉设计师，负责 6dsever 的品牌视觉与首页动效，偏爱高对比的光影作品。</p></article>
+      <article class="member"><div class="avatar">墨</div><h3>墨白 · Moby</h3><span class="role role-creator">创作者</span><p>独立影像作者，长期更新短片与延时摄影，代表作《海岸线》系列。</p></article>
+    </div>
+    <h3 class="group-title">服务器管理员</h3>
+    <div class="admin-grid">
+      <article class="member"><div class="avatar">A</div><h3>阿泽 · Az</h3><span class="role role-admin">服务器管理员</span><p>负责服务器架构、CDN 加速与备份策略，保证 99.9% 的在线率。</p></article>
+      <article class="member"><div class="avatar">N</div><h3>Nova</h3><span class="role role-admin">服务器管理员</span><p>社区运营与安全审核，处理违规内容，维护良好的创作氛围。</p></article>
+    </div>
+    <p class="hint" style="margin-top:24px">服务器异常或安全问题，请通过「联系我们」反馈。</p>
+  </div>
+</div>
+
+<!-- 服务器内交易 -->
+<div class="modal" id="shopModal" aria-hidden="true">
+  <div class="modal-card shop-card" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
+    <button class="modal-close" id="closeShopModal" aria-label="关闭">×</button>
+    <h2 id="shopTitle">🪙 服务器内交易 · 1.20.1 参考价目表</h2>
+    <p class="m-sub">金币仅在网站使用。购买后物品进入你的背包，由管理员在游戏内发放。</p>
+    <div class="shop-balance" id="shopBalance">🪙 当前余额：<b>—</b>（登录后可交易）</div>
+    <div class="shop-toolbar">
+      <div class="shop-search"><input type="text" id="shopSearchInput" placeholder="搜索物品名称…"><button type="button" id="shopSearchBtn">搜索</button></div>
+      <button class="btn btn-ghost btn-sm" id="shopResetBtn" style="font-size:12.5px;">显示全部</button>
+    </div>
+    <div class="shop-tabs" id="shopTabs">
+      <button class="shop-tab active" data-cat="minerals">⛏️ 矿物与材料</button>
+      <button class="shop-tab" data-cat="gear">⚔️ 装备与武器</button>
+      <button class="shop-tab" data-cat="blocks">🧱 方块与建材</button>
+      <button class="shop-tab" data-cat="items">🍎 道具与杂项</button>
+      <button class="shop-tab" data-cat="enchants">📖 附魔书</button>
+    </div>
+    <div id="shopContent"><div class="shop-panel"></div></div>
+    <div class="shop-legend">
+      <span>🪙 买价 = 网站购买支付的金币</span>
+      <span>♻️ 卖价 = 物品返还获得的金币</span>
+      <span>📦 购买后由管理员在游戏内发放</span>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+   基础工具
+   ========================================================= */
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+let toastTimer = null;
+function toast(msg){
+  const el = $('#toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function hashPass(pass, salt){
+  let h = 5381; const s = salt + '::' + pass + '::6dsever';
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h) ^ s.charCodeAt(i);
+  return (h >>> 0).toString(16) + '-' + s.length.toString(16);
+}
+
+/* 可复现随机：以日期为种子，保证同一天所有玩家看到相同任务与特惠 */
+function mulberry32(seed){
+  return function(){
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function getDateKey(){
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function getDailySeed(offset){
+  const d = new Date();
+  return d.getFullYear() * 10000 + (d.getMonth()+1) * 100 + d.getDate() + (offset||0);
+}
+function pickDaily(pool, count, offset){
+  const rand = mulberry32(getDailySeed(offset));
+  const arr = pool.slice();
+  for (let i = arr.length - 1; i > 0; i--){
+    const j = Math.floor(rand() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr.slice(0, count);
+}
+
+/* =========================================================
+   登录意图恢复：未登录点按钮 → 登录后自动打开对应面板
+   ========================================================= */
+let pendingAfterLogin = null;
+
+function openDailyModalGuarded(){
+  if(!currentUser){ pendingAfterLogin = 'daily'; openLoginModal('login'); return; }
+  openDailyModal();
+}
+function openShopModalGuarded(){
+  if(!currentUser){ pendingAfterLogin = 'shop'; openLoginModal('login'); return; }
+  openShopModal();
+}
+
+/* =========================================================
+   持久化
+   ========================================================= */
+const LS_USERS   = '6dsever_users_v6';
+const LS_SESSION = '6dsever_session_v6';
+const LS_SAVED   = '6dsever_saved_login_v6';
+const LS_MSGS    = '6dsever_messages_v6';
+
+function loadUsers(){ try { return JSON.parse(localStorage.getItem(LS_USERS)) || {}; } catch(e){ return {}; } }
+let users = loadUsers();
+let currentEmail = null, currentUser = null;
+function saveUsers(){ localStorage.setItem(LS_USERS, JSON.stringify(users)); }
+
+/* =========================================================
+   每日内容数据池
+   ========================================================= */
+const DAILY_QUEST_POOL = [
+  { id:'stone',   name:'石匠入门',     icon:'🪨', target:32, reward:180, desc:'挖掘 32 个石头' },
+  { id:'iron',    name:'矿工的目光',   icon:'⚙️', target:8,  reward:320, desc:'挖掘 8 个铁矿石' },
+  { id:'zombie',  name:'猎杀之夜',     icon:'🧟', target:8,  reward:400, desc:'击杀 8 个僵尸' },
+  { id:'wool',    name:'羊毛收集者',   icon:'🐑', target:3,  reward:150, desc:'剪 3 只羊的羊毛' },
+  { id:'fish',    name:'渔夫的耐心',   icon:'🎣', target:5,  reward:280, desc:'钓到 5 条鱼' },
+  { id:'bread',   name:'面包工坊',     icon:'🍞', target:8,  reward:220, desc:'合成 8 个面包' },
+  { id:'smelt',   name:'铁匠的熔炉',   icon:'🔥', target:10, reward:260, desc:'熔炼 10 个铁锭' },
+  { id:'emerald', name:'绿宝石之路',   icon:'🟢', target:2,  reward:350, desc:'与村民交易获得 2 个绿宝石' },
+  { id:'spider',  name:'蜘蛛清理',     icon:'🕷️', target:4,  reward:260, desc:'击杀 4 只蜘蛛' },
+  { id:'wood',    name:'伐木工的一天', icon:'🪵', target:20, reward:200, desc:'砍伐 20 个橡木原木' },
+  { id:'skeleton',name:'骷髅射手',     icon:'💀', target:5,  reward:350, desc:'击杀 5 个骷髅' },
+  { id:'gold',    name:'黄金矿工',     icon:'🟡', target:6,  reward:380, desc:'挖掘 6 个金矿石' },
+  { id:'redstone',name:'红石工程师',   icon:'🔴', target:12, reward:240, desc:'挖掘 12 个红石矿石' },
+  { id:'dirt',    name:'泥土搬运工',   icon:'🟫', target:64, reward:160, desc:'挖掘 64 个泥土' },
+  { id:'creeper', name:'苦力怕克星',   icon:'💥', target:3,  reward:420, desc:'击杀 3 只苦力怕' },
+  { id:'wheat',   name:'小麦农夫',     icon:'🌾', target:16, reward:190, desc:'收获 16 个小麦' }
+];
+
+/* 可正常合成制作的工具 / 武器，每日随机 4 个，8 折特惠 */
+const CRAFTABLE_POOL = [
+  { name:'木剑',      icon:'🗡️', price:10 },
+  { name:'石剑',      icon:'🗡️', price:30 },
+  { name:'铁剑',      icon:'🗡️', price:120 },
+  { name:'金剑',      icon:'🗡️', price:150 },
+  { name:'钻石剑',    icon:'🗡️', price:900 },
+  { name:'木镐',      icon:'⛏️', price:8 },
+  { name:'石镐',      icon:'⛏️', price:25 },
+  { name:'铁镐',      icon:'⛏️', price:110 },
+  { name:'金镐',      icon:'⛏️', price:140 },
+  { name:'钻石镐',    icon:'⛏️', price:850 },
+  { name:'木斧',      icon:'🪓', price:10 },
+  { name:'石斧',      icon:'🪓', price:28 },
+  { name:'铁斧',      icon:'🪓', price:115 },
+  { name:'钻石斧',    icon:'🪓', price:880 },
+  { name:'木锹',      icon:'🪏', price:6 },
+  { name:'石锹',      icon:'🪏', price:22 },
+  { name:'铁锹',      icon:'🪏', price:100 },
+  { name:'钻石锹',    icon:'🪏', price:800 },
+  { name:'木锄',      icon:'🌱', price:6 },
+  { name:'石锄',      icon:'🌱', price:22 },
+  { name:'铁锄',      icon:'🌱', price:100 },
+  { name:'钻石锄',    icon:'🌱', price:800 },
+  { name:'弓',        icon:'🏹', price:90 },
+  { name:'弩',        icon:'🏹', price:220 },
+  { name:'盾牌',      icon:'🛡️', price:100 },
+  { name:'箭 ×16',    icon:'🏹', price:40 },
+  { name:'剪刀',      icon:'✂️', price:60 },
+  { name:'打火石',    icon:'🔥', price:80 },
+  { name:'钓鱼竿',    icon:'🎣', price:70 },
+  { name:'皮革头盔',  icon:'🎩', price:25 },
+  { name:'皮革胸甲',  icon:'👕', price:40 },
+  { name:'铁头盔',    icon:'⛑️', price:90 },
+  { name:'铁胸甲',    icon:'🦺', price:150 },
+  { name:'铁护腿',    icon:'🩳', price:130 },
+  { name:'铁靴子',    icon:'👢', price:75 },
+  { name:'钻石头盔',  icon:'💠', price:750 },
+  { name:'钻石胸甲',  icon:'💠', price:1200 },
+  { name:'钻石护腿',  icon:'💠', price:1000 },
+  { name:'钻石靴子',  icon:'💠', price:650 }
+];
+const DEAL_DISCOUNT = 0.8;
+
+/* 抽卡奖池 */
+const GACHA_POOL = [
+  { name:'100 金币',        type:'coin', value:100,  weight:24, icon:'🪙' },
+  { name:'200 金币',        type:'coin', value:200,  weight:20, icon:'🪙' },
+  { name:'300 金币',        type:'coin', value:300,  weight:14, icon:'💰' },
+  { name:'500 金币',        type:'coin', value:500,  weight:9,  icon:'💰' },
+  { name:'1000 金币',       type:'coin', value:1000, weight:4,  icon:'💎' },
+  { name:'铁锭 ×5',         type:'item', item:'铁锭', qty:5,  weight:13, icon:'⚙️' },
+  { name:'钻石 ×1',         type:'item', item:'钻石', qty:1,  weight:8,  icon:'💎' },
+  { name:'金苹果 ×2',       type:'item', item:'金苹果', qty:2, weight:6, icon:'🍏' },
+  { name:'附魔金苹果 ×1',   type:'item', item:'附魔金苹果', qty:1, weight:2, icon:'✨' },
+  { name:'下界合金锭 ×1',   type:'item', item:'下界合金锭', qty:1, weight:1, icon:'🟤' },
+  { name:'谢谢参与',        type:'none', weight:4, icon:'🍃' }
+];
+
+function getTodayQuestIds(){
+  return pickDaily(DAILY_QUEST_POOL, 4, 0).map(q => q.id);
+}
+function getTodayDeals(){
+  return pickDaily(CRAFTABLE_POOL, 4, 555).map(item => ({
+    ...item,
+    dealPrice: Math.max(1, Math.round(item.price * DEAL_DISCOUNT))
+  }));
+}
+
+/* =========================================================
+   每日数据刷新
+   ========================================================= */
+function refreshDailyShop(user){
+  const today = getDateKey();
+  user.dailyShop = user.dailyShop || {};
+  if (user.dailyShop.date !== today) {
+    user.dailyShop.date = today;
+    user.dailyShop.quests = getTodayQuestIds().map(id => ({ id, progress:0, claimed:false }));
+    user.dailyShop.gachaDone = false;
+    user.dailyShop.gachaResult = null;
+    user.dailyShop.bonusClaimed = false;
+  }
+  saveUsers();
+}
+
+/* 恢复会话 */
+(function restoreSession(){
+  const key = localStorage.getItem(LS_SESSION);
+  if (key && users[key]) { currentEmail = key; currentUser = users[key]; refreshDailyShop(currentUser); }
+})();
+
+/* =========================================================
+   登录 / 注册
+   ========================================================= */
+const loginModal = $('#loginModal');
+function showPanel(mode){
+  const isLogin = mode === 'login';
+  $('#loginPanel').classList.toggle('hidden', !isLogin);
+  $('#registerPanel').classList.toggle('hidden', isLogin);
+}
+function openLoginModal(mode='login'){
+  showPanel(mode); loginModal.classList.add('open'); loginModal.setAttribute('aria-hidden','false');
+  document.body.style.overflow = 'hidden';
+  const saved = localStorage.getItem(LS_SAVED);
+  if (saved) { try { const {email,pass}=JSON.parse(saved); if(email)$('#loginEmail').value=email; if(pass)$('#loginPassword').value=pass; $('#saveLogin').checked=true; } catch(_){} }
+  setTimeout(()=>{(mode==='login'?$('#loginEmail'):$('#regEmail')).focus();},180);
+}
+function closeLoginModal(){ loginModal.classList.remove('open'); loginModal.setAttribute('aria-hidden','true'); document.body.style.overflow=''; }
+$('#joinBtn').addEventListener('click', ()=>openLoginModal('register'));
+$('#closeModal').addEventListener('click', closeLoginModal);
+loginModal.addEventListener('click', e=>{ if(e.target===loginModal) closeLoginModal(); });
+$('#toRegister').addEventListener('click', e=>{ e.preventDefault(); showPanel('register'); setTimeout(()=>$('#regEmail').focus(),120); });
+$('#toLogin').addEventListener('click', e=>{ e.preventDefault(); showPanel('login'); setTimeout(()=>$('#loginEmail').focus(),120); });
+
+function markError(el,msg){ el.classList.add('error'); el.focus(); toast(msg); return false; }
+function clearErrors(form){ form.querySelectorAll('.input').forEach(i=>i.classList.remove('error')); }
+
+$('#registerForm').addEventListener('submit', e=>{
+  e.preventDefault(); clearErrors(e.target);
+  const email=$('#regEmail').value.trim(), name=$('#regName').value.trim();
+  const pass=$('#regPassword').value, pass2=$('#regPassword2').value;
+  if(!EMAIL_RE.test(email)) return markError($('#regEmail'),'请输入正确的邮箱地址');
+  if(name.length<3) return markError($('#regName'),'用户名至少需要 3 个字符');
+  if(pass.length<6) return markError($('#regPassword'),'密码至少需要 6 位');
+  if(pass!==pass2) return markError($('#regPassword2'),'两次输入的密码不一致');
+  if(!$('#agree').checked) return markError($('#agree'),'请先勾选同意社区规则');
+  const key = email.toLowerCase();
+  if(users[key]) return markError($('#regEmail'),'该邮箱已被注册，请直接登录');
+  if(Object.values(users).some(u=>u.name.toLowerCase()===name.toLowerCase())) return markError($('#regName'),'该用户名已被占用');
+  users[key] = { name, email, passHash:hashPass(pass,key), balance:1000, works:[], inventory:{}, trades:[], dailyShop:{}, createdAt:Date.now() };
+  saveUsers();
+  e.target.reset();
+  showPanel('login'); $('#loginEmail').value=email; $('#loginPassword').value=pass; $('#saveLogin').checked=false;
+  toast('注册成功！登录信息已填好，点击登录即可');
+  setTimeout(()=>$('#loginPassword').focus(),200);
+});
+
+$('#loginForm').addEventListener('submit', e=>{
+  e.preventDefault(); clearErrors(e.target);
+  const email=$('#loginEmail').value.trim(), pass=$('#loginPassword').value;
+  if(!email) return markError($('#loginEmail'),'请输入注册邮箱');
+  if(!EMAIL_RE.test(email)) return markError($('#loginEmail'),'邮箱格式不正确');
+  if(pass.length<6) return markError($('#loginPassword'),'密码至少需要 6 位');
+  const key = email.toLowerCase(), user = users[key];
+  if(!user) return markError($('#loginEmail'),'该邮箱还未注册，请先注册');
+  if(user.passHash !== hashPass(pass,key)) return markError($('#loginPassword'),'密码错误，请重试');
+  if($('#saveLogin').checked) localStorage.setItem(LS_SAVED, JSON.stringify({email:user.email,pass}));
+  else localStorage.removeItem(LS_SAVED);
+  localStorage.setItem(LS_SESSION, key);
+  currentEmail = key; currentUser = user;
+  refreshDailyShop(currentUser);
+  refreshAllUI();
+  e.target.reset(); closeLoginModal();
+  toast('欢迎回来，'+user.name+'！今日记得抽卡');
+
+  // 登录后自动打开之前想进入的面板
+  if (pendingAfterLogin === 'daily') { pendingAfterLogin = null; openDailyModal(); }
+  else if (pendingAfterLogin === 'shop') { pendingAfterLogin = null; openShopModal(); }
+});
+
+/* =========================================================
+   全局 UI
+   ========================================================= */
+function refreshAllUI(){ updateNavUI(); renderWorks(); renderUserPanel(); renderShopBalance(); }
+
+function updateNavUI(){
+  const btn = $('#loginBtn'), pill = $('#coinPill');
+  if(currentUser){
+    btn.textContent = '👤 ' + currentUser.name;
+    btn.className = 'btn btn-primary';
+    btn.onclick = openUserPanel;
+    pill.classList.add('show');
+    $('#navCoin').textContent = currentUser.balance.toLocaleString();
+  } else {
+    btn.textContent = '登录';
+    btn.className = 'btn btn-ghost';
+    btn.onclick = () => openLoginModal('login');
+    pill.classList.remove('show');
+  }
+}
+function renderShopBalance(){
+  const el = $('#shopBalance'); if(!el) return;
+  el.innerHTML = currentUser ? '🪙 当前余额：<b>'+currentUser.balance.toLocaleString()+'</b>' : '🪙 当前余额：<b>—</b>（登录后可交易）';
+}
+
+/* =========================================================
+   用户中心
+   ========================================================= */
+const userModal = $('#userModal');
+function openUserPanel(){
+  if(!currentUser){ openLoginModal('login'); return; }
+    renderUserPanel(); userModal.classList.add('open'); userModal.setAttribute('aria-hidden','false');
+  document.body.style.overflow='hidden';
+}
+function closeUserPanel(){ userModal.classList.remove('open'); userModal.setAttribute('aria-hidden','true'); document.body.style.overflow=''; }
+$('#closeUserModal').addEventListener('click', closeUserPanel);
+userModal.addEventListener('click', e=>{ if(e.target===userModal) closeUserPanel(); });
+$('#goShopBtn').addEventListener('click', ()=>{ closeUserPanel(); openShopModal(); });
+$('#goDailyBtn').addEventListener('click', ()=>{ closeUserPanel(); openDailyModal(); });
+$('#logoutBtn').addEventListener('click', ()=>{
+  localStorage.removeItem(LS_SESSION); currentEmail=null; currentUser=null;
+  closeUserPanel(); refreshAllUI(); toast('已退出登录');
+});
+
+function renderUserPanel(){
+  if(!currentUser) return;
+  $('#userAva').textContent = currentUser.name.charAt(0).toUpperCase();
+  $('#userTitle').textContent = currentUser.name;
+  $('#userMail').textContent = currentUser.email;
+  $('#userBalance').textContent = currentUser.balance.toLocaleString();
+  const inv = currentUser.inventory || {}, names = Object.keys(inv);
+  if(!names.length) $('#userInventory').innerHTML = '<p class="empty-tip">背包空空如也。</p>';
+  else $('#userInventory').innerHTML = names.map(name=>{
+    const item = findShopItem(name), sell = item?item.sell:0, icon = item?item.icon:'📦';
+    return '<div class="work-item"><span class="wicon">'+icon+'</span><span class="wname">'+escapeHtml(name)+' ×'+inv[name]+'</span><button class="btn btn-ghost btn-sm user-sell-btn" data-name="'+escapeHtml(name)+'" style="padding:5px 10px;font-size:11.5px">卖出 +'+sell.toLocaleString()+'</button></div>';
+  }).join('');
+  const trades = (currentUser.trades||[]).slice(0,8);
+  if(!trades.length) $('#userTrades').innerHTML = '<p class="empty-tip">暂无交易记录。</p>';
+  else $('#userTrades').innerHTML = trades.map(t=>{
+    const sign = t.type==='buy'?'-':'+', color = t.type==='buy'?'var(--red)':'var(--green)';
+    return '<div class="work-item"><span class="wicon">'+(t.type==='buy'?'🛒':t.type==='gacha'?'🎴':t.type==='quest'?'🏆':'💰')+'</span><span class="wname">'+escapeHtml(t.name)+'</span><span style="font-size:12.5px;font-weight:700;color:'+color+'">'+sign+t.price.toLocaleString()+'</span></div>';
+  }).join('');
+}
+document.addEventListener('click', e=>{
+  const btn = e.target.closest('.user-sell-btn'); if(!btn) return;
+  sellItem(btn.dataset.name);
+});
+
+/* =========================================================
+   每日商店弹窗
+   ========================================================= */
+const dailyModal = $('#dailyModal');
+let dailyTab = 'gacha';
+
+function openDailyModal(){
+  if(!currentUser){ toast('请先登录后进入每日商店'); pendingAfterLogin='daily'; openLoginModal('login'); return; }
+  refreshDailyShop(currentUser);
+  dailyTab = 'gacha';
+  $$('.daily-tab').forEach(t=>t.classList.toggle('active', t.dataset.dt==='gacha'));
+  renderDailyPanel();
+  dailyModal.classList.add('open'); dailyModal.setAttribute('aria-hidden','false');
+  document.body.style.overflow='hidden';
+}
+function closeDailyModal(){ dailyModal.classList.remove('open'); dailyModal.setAttribute('aria-hidden','true'); document.body.style.overflow=''; }
+$('#closeDailyModal').addEventListener('click', closeDailyModal);
+dailyModal.addEventListener('click', e=>{ if(e.target===dailyModal) closeDailyModal(); });
+$('#heroDailyBtn').addEventListener('click', openDailyModalGuarded);
+$('#dailyShopBtn').addEventListener('click', openDailyModalGuarded);
+
+$('#dailyTabs').addEventListener('click', e=>{
+  const tab = e.target.closest('.daily-tab'); if(!tab) return;
+  $$('.daily-tab').forEach(t=>t.classList.remove('active')); tab.classList.add('active');
+  dailyTab = tab.dataset.dt; renderDailyPanel();
+});
+
+function renderDailyPanel(){
+  if(!currentUser) return;
+  const ds = currentUser.dailyShop;
+  const questsDone = (ds.quests||[]).filter(q=>q.claimed).length;
+
+  $('#dsGacha').textContent = ds.gachaDone ? '已抽' : '1 次';
+  $('#dsQuest').textContent = questsDone + ' / 4';
+  $('#dsDeals').textContent = getTodayDeals().length;
+
+  const el = $('#dailyContent');
+  if(dailyTab === 'gacha') el.innerHTML = renderGachaHTML();
+  else if(dailyTab === 'quests') el.innerHTML = renderQuestHTML();
+  else el.innerHTML = renderDealsHTML();
+}
+
+/* ---------- 抽卡 ---------- */
+function renderGachaHTML(){
+  const ds = currentUser.dailyShop;
+  const res = ds.gachaResult;
+  let slotClass = 'gacha-slot', slotContent = '';
+
+  if (res) {
+    slotClass += ' revealed';
+    slotContent = '<span class="g-emoji">'+res.icon+'</span><span class="g-name">'+escapeHtml(res.name)+'</span>';
+  } else {
+    slotContent = '<span class="g-emoji">🎴</span><span class="g-placeholder">点击下方按钮抽卡</span>';
+  }
+
+  return '<div class="gacha-area">' +
+    '<div class="'+slotClass+'" id="gachaSlot">'+slotContent+'</div>' +
+    '<p class="gacha-desc">每天可免费抽卡一次，有机会获得金币或稀有物品。今日结果已确定。</p>' +
+    (ds.gachaDone
+      ? '<p class="gacha-done-tip">今日已抽卡，明天再来吧。</p>'
+      : '<button class="btn btn-gold" id="gachaBtn" style="padding:13px 36px;font-size:15px;">🎲 抽 卡</button>') +
+    '</div>';
+}
+
+document.addEventListener('click', e=>{
+  if (e.target.closest('#gachaBtn')) doGacha();
+});
+
+function doGacha(){
+  if(!currentUser) return;
+  const ds = currentUser.dailyShop;
+  if (ds.gachaDone) { toast('今日已经抽过卡了'); return; }
+
+  const total = GACHA_POOL.reduce((s,g)=>s+g.weight, 0);
+  let r = Math.random() * total, picked = GACHA_POOL[0];
+  for (const g of GACHA_POOL) { r -= g.weight; if (r <= 0) { picked = g; break; } }
+
+  ds.gachaDone = true;
+  ds.gachaResult = picked;
+
+  if (picked.type === 'coin') {
+    currentUser.balance += picked.value;
+  } else if (picked.type === 'item') {
+    currentUser.inventory[picked.item] = (currentUser.inventory[picked.item] || 0) + picked.qty;
+  }
+  currentUser.trades.unshift({ type:'gacha', name:picked.name, price:picked.type==='coin'?picked.value:0, time:Date.now() });
+  if (currentUser.trades.length > 50) currentUser.trades.length = 50;
+  saveUsers();
+
+  const slot = $('#gachaSlot');
+  const btn = $('#gachaBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '抽卡中…'; }
+  if (slot) {
+    slot.classList.add('rolling');
+    slot.innerHTML = '<span class="g-emoji">🎴</span><span class="g-placeholder">…</span>';
+    setTimeout(()=>{
+      slot.classList.remove('rolling');
+      renderDailyPanel();
+      refreshAllUI();
+      if (picked.type === 'none') toast('谢谢参与，明天再来试试');
+      else toast('抽到：' + picked.name);
+    }, 900);
+  } else {
+    renderDailyPanel(); refreshAllUI();
+  }
+}
+
+/* ---------- 任务 ---------- */
+function renderQuestHTML(){
+  const ds = currentUser.dailyShop;
+  const quests = ds.quests || [];
+  const done = quests.filter(q=>q.claimed).length;
+
+  let html = '<div class="quest-list">';
+  quests.forEach((qItem, idx)=>{
+    const def = DAILY_QUEST_POOL.find(d=>d.id===qItem.id); if(!def) return;
+    const pct = Math.min(100, (qItem.progress/def.target)*100);
+    html += '<div class="quest-row'+(qItem.claimed?' done':'')+'">' +
+      '<div class="quest-info"><h4>'+def.icon+' '+escapeHtml(def.name)+'</h4><p>'+escapeHtml(def.desc)+'</p>' +
+      '<div class="quest-progress"><i style="width:'+pct+'%"></i></div></div>' +
+      '<div class="quest-reward">+'+def.reward+'</div>' +
+      (qItem.claimed
+        ? '<span class="quest-status qs-done">已完成</span>'
+        : '<button class="btn btn-primary quest-btn complete-daily" data-idx="'+idx+'">完成</button>') +
+      '</div>';
+  });
+  html += '</div>';
+
+  if (done >= quests.length && quests.length && !ds.bonusClaimed) {
+    html += '<div class="quest-row" style="margin-top:14px;border-color:rgba(255,209,102,.4);background:rgba(255,209,102,.06)">' +
+      '<div class="quest-info"><h4>🎁 全清奖励</h4><p>完成全部 4 个每日任务，领取额外 150 金币</p></div>' +
+      '<div class="quest-reward">+150</div>' +
+      '<button class="btn btn-gold quest-btn claim-daily-bonus">领取</button></div>';
+  }
+  html += '<div class="shop-legend" style="margin-top:14px"><span>💡 点击“完成”模拟任务达成，实际由服务器插件检测</span></div>';
+  return html;
+}
+
+document.addEventListener('click', e=>{
+  const btn = e.target.closest('.complete-daily');
+  if (btn) { completeDailyQuest(Number(btn.dataset.idx)); return; }
+  if (e.target.closest('.claim-daily-bonus')) claimDailyBonus();
+});
+
+function completeDailyQuest(idx){
+  if(!currentUser) return;
+  const ds = currentUser.dailyShop;
+  const qItem = (ds.quests||[])[idx]; if(!qItem || qItem.claimed) return;
+  const def = DAILY_QUEST_POOL.find(d=>d.id===qItem.id); if(!def) return;
+  qItem.progress = def.target; qItem.claimed = true;
+  currentUser.balance += def.reward;
+  currentUser.trades.unshift({ type:'quest', name:def.name, price:def.reward, time:Date.now() });
+  if (currentUser.trades.length > 50) currentUser.trades.length = 50;
+  saveUsers(); refreshAllUI(); renderDailyPanel();
+  toast('任务完成：'+def.name+'，+'+def.reward+' 金币');
+}
+
+function claimDailyBonus(){
+  if(!currentUser) return;
+  const ds = currentUser.dailyShop;
+  if (ds.bonusClaimed) return;
+  const quests = ds.quests || [];
+  if (quests.filter(q=>q.claimed).length < quests.length) return;
+  ds.bonusClaimed = true;
+    currentUser.balance += 150;
+  currentUser.trades.unshift({ type:'quest', name:'每日全清奖励', price:150, time:Date.now() });
+  if (currentUser.trades.length > 50) currentUser.trades.length = 50;
+  saveUsers(); refreshAllUI(); renderDailyPanel();
+  toast('每日全清奖励 +150 金币！');
+}
+
+/* ---------- 特惠 ---------- */
+function renderDealsHTML(){
+  const deals = getTodayDeals();
+  let html = '<div class="deal-grid">';
+  deals.forEach(item=>{
+    html += '<div class="deal-card">' +
+      '<span class="deal-badge">-20%</span>' +
+      '<span class="deal-icon">'+item.icon+'</span>' +
+      '<h4>'+escapeHtml(item.name)+'</h4>' +
+      '<div class="deal-old">原价 '+item.price.toLocaleString()+'</div>' +
+      '<div class="deal-price">🪙 '+item.dealPrice.toLocaleString()+'</div>' +
+      '<button class="btn btn-gold btn-sm deal-buy-btn" data-name="'+escapeHtml(item.name)+'" data-price="'+item.dealPrice+'">购买</button>' +
+      '</div>';
+  });
+  html += '</div>';
+  html += '<div class="shop-legend" style="margin-top:16px"><span>🛒 每日 4 个可合成工具/武器，8 折特惠，每天刷新</span><span>📦 购买后由管理员在游戏内发放</span></div>';
+  return html;
+}
+
+document.addEventListener('click', e=>{
+  const btn = e.target.closest('.deal-buy-btn'); if(!btn) return;
+  buyItem(btn.dataset.name, Number(btn.dataset.price));
+});
+
+/* =========================================================
+   创作者专区
+   ========================================================= */
+function renderWorks(){
+  const list = $('#workList');
+  const statWorks = $('#statWorks'), statViews = $('#statViews'), statFans = $('#statFans');
+  if(!currentUser){ list.innerHTML='<p class="empty-tip">登录并发布作品后，这里会显示你的作品。</p>'; statWorks.textContent='0'; statViews.textContent='0'; statFans.textContent='0'; return; }
+  const works = currentUser.works || [];
+  statWorks.textContent = works.length;
+  statViews.textContent = works.reduce((s,w)=>s+(w.views||0),0).toLocaleString();
+  statFans.textContent = works.length*7 + (works.length?12:0);
+  if(!works.length){ list.innerHTML='<p class="empty-tip">还没有作品，先发布一件吧。</p>'; return; }
+  list.innerHTML = works.map(w=>'<div class="work-item"><span class="wicon">'+(w.type==='视频'?'🎬':'🖼')+'</span><span class="wname">'+escapeHtml(w.title)+'</span><span class="wtype">'+w.type+'</span></div>').join('');
+}
+$('#uploadForm').addEventListener('submit', e=>{
+  e.preventDefault(); clearErrors(e.target);
+  if(!currentUser){ toast('请先登录后再发布作品'); openLoginModal('login'); return; }
+  const title=$('#workTitle').value.trim(), type=$('#workType').value, url=$('#workUrl').value.trim();
+  if(title.length<2) return markError($('#workTitle'),'标题至少需要 2 个字符');
+  if(!/^https?:\/\/.+/i.test(url)) return markError($('#workUrl'),'请输入以 http(s):// 开头的媒体地址');
+  currentUser.works.unshift({ title, type, url, views: Math.floor(Math.random()*40)+8, time: Date.now() });
+  saveUsers(); e.target.reset(); renderWorks(); refreshAllUI();
+  toast('作品「'+title+'」发布成功，已保存');
+});
+
+/* =========================================================
+   标签页 / 搜索 / 留言
+   ========================================================= */
+$$('.tab').forEach(tab=>tab.addEventListener('click',()=>{
+  $$('.tab').forEach(t=>t.classList.remove('active')); tab.classList.add('active');
+  $$('#showcase .panel').forEach(p=>p.classList.toggle('hidden', p.id!==tab.dataset.tab));
+}));
+$('#searchForm').addEventListener('submit', e=>{
+  e.preventDefault(); const kw=$('#searchInput').value.trim().toLowerCase();
+  const panel=document.querySelector('#showcase .panel:not(.hidden)'); if(!panel) return;
+  let v=0; panel.querySelectorAll('.media').forEach(item=>{
+    const match=!kw||item.textContent.toLowerCase().includes(kw);
+    item.style.display=match?'':'none'; if(match)v++;
+  }); toast(kw?`找到 ${v} 个相关作品`:'已显示全部作品');
+});
+$('#contactForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  const name=$('#cName').value.trim(), mail=$('#cMail').value.trim(), msg=$('#cMsg').value.trim();
+  if(!name||!mail||!msg){ toast('请把带 * 的字段填写完整'); return; }
+  if(!EMAIL_RE.test(mail)){ toast('邮箱格式看起来不太对哦'); return; }
+  const list = JSON.parse(localStorage.getItem(LS_MSGS)||'[]');
+  list.unshift({name,mail,msg,time:Date.now()}); if(list.length>100)list.length=100;
+  localStorage.setItem(LS_MSGS, JSON.stringify(list));
+  toast('消息已保存，管理员会尽快查看'); e.target.reset();
+});
+
+/* =========================================================
+   商店数据
+   ========================================================= */
+const SHOP_DATA = {
+  minerals:[
+    {name:'煤炭',icon:'⬛',buy:8,sell:4},{name:'铁锭',icon:'⚙️',buy:45,sell:22},
+    {name:'金锭',icon:'🟡',buy:90,sell:45},{name:'铜锭',icon:'🟠',buy:20,sell:10},
+    {name:'红石',icon:'🔴',buy:15,sell:7},{name:'青金石',icon:'🔵',buy:30,sell:15},
+    {name:'石英',icon:'⬜',buy:25,sell:12},{name:'紫水晶碎片',icon:'💎',buy:40,sell:20},
+    {name:'钻石',icon:'💎',buy:450,sell:225},{name:'绿宝石',icon:'🟢',buy:180,sell:90},
+    {name:'下界合金碎片',icon:'🗑️',buy:3800,sell:1900},{name:'远古残骸',icon:'🪨',buy:3200,sell:1600},
+    {name:'下界合金锭',icon:'🟤',buy:15000,sell:7500},{name:'下界之星',icon:'⭐',buy:180000,sell:90000}
+  ],
+  gear:[
+    {name:'木剑',icon:'🗡️',buy:10,sell:5},{name:'石剑',icon:'🗡️',buy:30,sell:15},
+    {name:'铁剑',icon:'🗡️',buy:120,sell:60},{name:'金剑',icon:'🗡️',buy:150,sell:75},
+    {name:'钻石剑',icon:'🗡️',buy:900,sell:450},{name:'下界合金剑',icon:'🗡️',buy:52000,sell:26000},
+    {name:'弓',icon:'🏹',buy:90,sell:45},{name:'弩',icon:'🏹',buy:220,sell:110},
+    {name:'三叉戟',icon:'🔱',buy:28000,sell:14000},{name:'盾牌',icon:'🛡️',buy:100,sell:50},
+    {name:'皮革头盔',icon:'🎩',buy:25,sell:12},{name:'皮革胸甲',icon:'👕',buy:40,sell:20},
+    {name:'铁头盔',icon:'⛑️',buy:90,sell:45},{name:'铁胸甲',icon:'🦺',buy:150,sell:75},
+    {name:'铁护腿',icon:'🩳',buy:130,sell:65},{name:'铁靴子',icon:'👢',buy:75,sell:37},
+    {name:'钻石头盔',icon:'💠',buy:750,sell:375},{name:'钻石胸甲',icon:'💠',buy:1200,sell:600},
+    {name:'钻石护腿',icon:'💠',buy:1000,sell:500},{name:'钻石靴子',icon:'💠',buy:650,sell:325},
+    {name:'下界合金头盔',icon:'🔶',buy:48000,sell:24000},{name:'下界合金胸甲',icon:'🔶',buy:65000,sell:32500},
+    {name:'木镐',icon:'⛏️',buy:8,sell:4},{name:'铁镐',icon:'⛏️',buy:110,sell:55},
+    {name:'钻石镐',icon:'⛏️',buy:850,sell:425},{name:'下界合金镐',icon:'⛏️',buy:50000,sell:25000}
+  ],
+  blocks:[
+    {name:'圆石',icon:'🪨',buy:2,sell:1},{name:'泥土',icon:'🟫',buy:2,sell:1},
+    {name:'橡木原木',icon:'🪵',buy:8,sell:4},{name:'玻璃',icon:'🔷',buy:12,sell:6},
+    {name:'石英块',icon:'⬜',buy:60,sell:30},{name:'黑曜石',icon:'⬛',buy:35,sell:17},
+    {name:'钻石块',icon:'💎',buy:4000,sell:2000},{name:'绿宝石块',icon:'🟢',buy:1600,sell:800},
+    {name:'铁块',icon:'⚙️',buy:400,sell:200},{name:'金块',icon:'🟡',buy:800,sell:400},
+    {name:'下界合金块',icon:'🟤',buy:135000,sell:67500}
+  ],
+  items:[
+    {name:'苹果',icon:'🍎',buy:8,sell:4},{name:'熟牛肉',icon:'🥩',buy:12,sell:6},
+    {name:'金苹果',icon:'🍏',buy:600,sell:300},{name:'附魔金苹果',icon:'✨',buy:60000,sell:30000},
+    {name:'末影珍珠',icon:'🟣',buy:120,sell:60},{name:'烈焰棒',icon:'🔥',buy:80,sell:40},
+    {name:'不死图腾',icon:'🪶',buy:45000,sell:22500},{name:'鞘翅',icon:'🪽',buy:80000,sell:40000},
+    {name:'龙蛋',icon:'🥚',buy:250000,sell:125000},{name:'信标',icon:'🔆',buy:150000,sell:75000},
+    {name:'海绵',icon:'🧽',buy:150,sell:75},{name:'经验瓶',icon:'🧪',buy:30,sell:15}
+  ],
+  enchants:[
+    {name:'效率 V',icon:'📖',buy:3500,sell:1750},{name:'经验修补',icon:'📖',buy:6000,sell:3000},
+    {name:'耐久 III',icon:'📖',buy:2800,sell:1400},{name:'锋利 V',icon:'📖',buy:3200,sell:1600},
+    {name:'保护 IV',icon:'📖',buy:2500,sell:1250},{name:'时运 III',icon:'📖',buy:3000,sell:1500},
+    {name:'精准采集',icon:'📖',buy:1800,sell:900},{name:'力量 V',icon:'📖',buy:2800,sell:1400},
+    {name:'无限',icon:'📖',buy:2200,sell:1100},{name:'冰霜行者 II',icon:'📖',buy:4000,sell:2000}
+  ]
+};
+function findShopItem(name){
+  for(const cat in SHOP_DATA){ const f = SHOP_DATA[cat].find(i=>i.name===name); if(f) return f; }
+  const base = name.split(' ×')[0];
+  for(const cat in SHOP_DATA){ const f = SHOP_DATA[cat].find(i=>i.name===base); if(f) return f; }
+  return null;
+}
+
+let currentCat = 'minerals';
+function renderShop(cat, keyword=''){
+  currentCat = cat;
+  const data = SHOP_DATA[cat]||[], kw = keyword.trim().toLowerCase();
+  const filtered = kw ? data.filter(i=>i.name.toLowerCase().includes(kw)) : data;
+  let html = '<table class="shop-table"><thead><tr><th>物品</th><th>买价</th><th>卖价</th><th style="text-align:right">操作</th></tr></thead><tbody>';
+  if(!filtered.length) html += '<tr><td colspan="4" style="text-align:center;padding:28px;color:var(--muted)">没有匹配的物品</td></tr>';
+  else filtered.forEach(item=>{
+    html += '<tr><td><span class="item-name"><span class="item-icon">'+item.icon+'</span>'+escapeHtml(item.name)+'</span></td>' +
+      '<td class="price-buy">'+item.buy.toLocaleString()+'</td><td class="price-sell">'+item.sell.toLocaleString()+'</td>' +
+      '<td style="text-align:right"><button class="btn btn-gold btn-sm shop-buy-btn" data-name="'+escapeHtml(item.name)+'" data-price="'+item.buy+'">购买</button></td></tr>';
+  });
+  html += '</tbody></table>';
+  $('#shopContent').innerHTML = '<div class="shop-panel">'+html+'</div>';
+}
+
+$('#shopTabs').addEventListener('click', e=>{
+  const tab=e.target.closest('.shop-tab'); if(!tab)return;
+  $$('.shop-tab').forEach(t=>t.classList.remove('active')); tab.classList.add('active');
+  $('#shopSearchInput').value=''; renderShop(tab.dataset.cat);
+});
+$('#shopSearchBtn').addEventListener('click', ()=>renderShop(currentCat, $('#shopSearchInput').value));
+$('#shopSearchInput').addEventListener('keydown', e=>{ if(e.key==='Enter'){e.preventDefault();renderShop(currentCat,$('#shopSearchInput').value);} });
+$('#shopResetBtn').addEventListener('click', ()=>{ $('#shopSearchInput').value=''; renderShop(currentCat); });
+
+function openShopModal(){
+  renderShop(currentCat); renderShopBalance();
+  $('#shopModal').classList.add('open'); $('#shopModal').setAttribute('aria-hidden','false');
+  document.body.style.overflow='hidden';
+}
+function closeShopModal(){ $('#shopModal').classList.remove('open'); $('#shopModal').setAttribute('aria-hidden','true'); document.body.style.overflow=''; }
+$('#shopBtn').addEventListener('click', openShopModalGuarded);
+$('#closeShopModal').addEventListener('click', closeShopModal);
+$('#shopModal').addEventListener('click', e=>{ if(e.target===$('#shopModal')) closeShopModal(); });
+
+document.addEventListener('click', e=>{
+  const btn = e.target.closest('.shop-buy-btn'); if(!btn) return;
+  buyItem(btn.dataset.name, Number(btn.dataset.price));
+});
+function buyItem(name, price){
+  if(!currentUser){ toast('请先登录后再购买'); pendingAfterLogin='shop'; openLoginModal('login'); return; }
+  if(currentUser.balance < price){ toast('金币不足，还差 '+(price-currentUser.balance).toLocaleString()+' 金币'); return; }
+  currentUser.balance -= price;
+  currentUser.inventory[name] = (currentUser.inventory[name]||0)+1;
+  currentUser.trades.unshift({type:'buy',name,price,time:Date.now()});
+  if(currentUser.trades.length>50) currentUser.trades.length=50;
+  saveUsers(); refreshAllUI();
+  if ($('#dailyModal').classList.contains('open')) renderDailyPanel();
+  toast('购买成功：'+name+'，余额 '+currentUser.balance.toLocaleString());
+}
+function sellItem(name){
+  if(!currentUser) return;
+  const qty = (currentUser.inventory||{})[name]||0; if(!qty) return;
+  const item = findShopItem(name), price = item?item.sell:0;
+  currentUser.inventory[name]=qty-1; if(currentUser.inventory[name]<=0) delete currentUser.inventory[name];
+  currentUser.balance += price;
+  currentUser.trades.unshift({type:'sell',name,price,time:Date.now()});
+  if(currentUser.trades.length>50) currentUser.trades.length=50;
+  saveUsers(); refreshAllUI();
+  toast('已卖出：'+name+'，+'+price.toLocaleString()+' 金币');
+}
+
+/* =========================================================
+   管理弹窗 / Esc / 入场 / 初始化
+   ========================================================= */
+const adminModal = $('#adminModal');
+$('#adminBtn').addEventListener('click', ()=>{ adminModal.classList.add('open'); adminModal.setAttribute('aria-hidden','false'); document.body.style.overflow='hidden'; });
+function closeAdminModal(){ adminModal.classList.remove('open'); adminModal.setAttribute('aria-hidden','true'); document.body.style.overflow=''; }
+$('#closeAdminModal').addEventListener('click', closeAdminModal);
+adminModal.addEventListener('click', e=>{ if(e.target===adminModal) closeAdminModal(); });
+
+document.addEventListener('keydown', e=>{
+  if(e.key!=='Escape') return;
+  if(loginModal.classList.contains('open')) closeLoginModal();
+  if(adminModal.classList.contains('open')) closeAdminModal();
+  if(userModal.classList.contains('open')) closeUserPanel();
+  if(dailyModal.classList.contains('open')) closeDailyModal();
+  if($('#shopModal').classList.contains('open')) closeShopModal();
+});
+
+const io = new IntersectionObserver(entries=>entries.forEach(en=>{ if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); } }),{threshold:.12});
+$$('.reveal').forEach(el=>io.observe(el));
+
+/* 兜底：3 秒后强制显示所有未触发的 reveal，避免内容永久透明 */
+setTimeout(()=>{
+  $$('.reveal:not(.in)').forEach(el=>{
+    el.classList.add('in','fallback');
+    io.unobserve(el);
+  });
+}, 3000);
+
+renderShop('minerals');
+refreshAllUI();
+</script>
+</body>
+</html>

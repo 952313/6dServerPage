@@ -165,6 +165,16 @@ MODS_DATA = {
             "file": "TechReborn-5.8.15.jar",
             "name": "TechReborn",
             "desc": "经典工业科技模组，包含机器、能源与加工产线。"
+        },
+        {
+            "file": "appliedenergistics2-fabric-15.4.12.jar",
+            "name": "Applied Energistics 2",
+            "desc": "先进的存储与能量管理系统模组。"
+        },
+        {
+            "file": "aeinfinitybooster-fabric-2.1.2+mc1.20.1.jar",
+            "name": "AE2 Infinity Booster",
+            "desc": "AE2 的无限传输扩展模组。"
         }
     ],
     "optional": [
